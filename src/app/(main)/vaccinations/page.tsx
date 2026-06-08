@@ -1,0 +1,215 @@
+"use client";
+
+import { useState } from "react";
+import { Header } from "@/components/header";
+import { Card } from "@/components/ui/card";
+import { Button } from "@/components/ui/button";
+import { Input } from "@/components/ui/input";
+import { Badge } from "@/components/ui/badge";
+import {
+  Table,
+  TableBody,
+  TableCell,
+  TableHead,
+  TableHeader,
+  TableRow,
+} from "@/components/ui/table";
+import {
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+} from "@/components/ui/select";
+import { Search, Syringe, Plus, Clock, FileText } from "lucide-react";
+import {
+  getVaccinationStatus,
+  getDaysUntilExpiry,
+  formatDate,
+  getStatusColor,
+} from "@/lib/vaccination-utils";
+
+// Demo data
+const demoVaccines = [
+  {
+    id: "v1",
+    petName: "Bantay",
+    householdName: "Juan Garcia",
+    vaccine_type: "Anti-Rabies",
+    date_administered: "2026-05-15",
+    expiration_date: "2027-05-15",
+    administered_by: "CPE-F001",
+  },
+  {
+    id: "v2",
+    petName: "Mingming",
+    householdName: "Maria Santos",
+    vaccine_type: "Anti-Rabies",
+    date_administered: "2026-04-01",
+    expiration_date: "2026-06-20", // Expiring soon
+    administered_by: "Dr. Reyes (CPE-A001)",
+  },
+  {
+    id: "v3",
+    petName: "Brownie",
+    householdName: "Pedro Reyes",
+    vaccine_type: "Anti-Rabies",
+    date_administered: "2025-12-10",
+    expiration_date: "2026-06-10", // Overdue
+    administered_by: "CPE-F002",
+  },
+  {
+    id: "v4",
+    petName: "Muning",
+    householdName: "Ana Cruz",
+    vaccine_type: "Anti-Rabies",
+    date_administered: "2025-10-05",
+    expiration_date: "2026-04-05", // Overdue
+    administered_by: "CPE-F001",
+  },
+  {
+    id: "v5",
+    petName: "Tagpi",
+    householdName: "Ricardo Mendoza",
+    vaccine_type: "Anti-Rabies",
+    date_administered: "2026-03-20",
+    expiration_date: "2026-09-20",
+    administered_by: "CPE-F003",
+  },
+];
+
+export default function VaccinationsPage() {
+  const [search, setSearch] = useState("");
+  const [statusFilter, setStatusFilter] = useState("All");
+
+  const filtered = demoVaccines.filter((v) => {
+    const matchesSearch =
+      v.petName.toLowerCase().includes(search.toLowerCase()) ||
+      v.householdName.toLowerCase().includes(search.toLowerCase());
+    
+    if (statusFilter === "All") return matchesSearch;
+    
+    const computedStatus = getVaccinationStatus(v.expiration_date);
+    return matchesSearch && computedStatus === statusFilter;
+  });
+
+  return (
+    <>
+      <Header
+        title="Vaccination Records"
+        description="Monitor anti-rabies vaccination timelines and renewals"
+      />
+      <div className="flex-1 p-6 space-y-6">
+        <div className="flex flex-col sm:flex-row gap-3 items-start sm:items-center justify-between">
+          <div className="flex flex-col sm:flex-row gap-3 flex-1 w-full sm:w-auto">
+            <div className="relative flex-1 max-w-sm">
+              <Search
+                size={16}
+                className="absolute left-3 top-1/2 -translate-y-1/2 text-muted-foreground"
+              />
+              <Input
+                placeholder="Search pets or owners..."
+                value={search}
+                onChange={(e) => setSearch(e.target.value)}
+                className="pl-9 h-10 bg-white border-muted-green/40"
+              />
+            </div>
+            <Select value={statusFilter} onValueChange={(val) => setStatusFilter(val || "")}>
+              <SelectTrigger className="w-full sm:w-48 h-10 bg-white border-muted-green/40">
+                <SelectValue placeholder="Filter by Status" />
+              </SelectTrigger>
+              <SelectContent>
+                <SelectItem value="All">All Statuses</SelectItem>
+                <SelectItem value="Valid">Valid</SelectItem>
+                <SelectItem value="Upcoming Renewal">Upcoming Renewal</SelectItem>
+                <SelectItem value="Overdue">Overdue</SelectItem>
+              </SelectContent>
+            </Select>
+          </div>
+          
+          <Button className="bg-medical-blue hover:bg-medical-blue-light text-white shadow-md shadow-medical-blue/20">
+            <Plus size={16} className="mr-2" />
+            Log Vaccination
+          </Button>
+        </div>
+
+        <Card className="border border-border/60 shadow-sm overflow-hidden">
+          <Table>
+            <TableHeader>
+              <TableRow className="bg-muted/50 hover:bg-muted/50">
+                <TableHead className="text-dark-olive font-semibold text-xs uppercase tracking-wider">
+                  Pet & Owner
+                </TableHead>
+                <TableHead className="text-dark-olive font-semibold text-xs uppercase tracking-wider">
+                  Vaccine Details
+                </TableHead>
+                <TableHead className="text-dark-olive font-semibold text-xs uppercase tracking-wider">
+                  Administered
+                </TableHead>
+                <TableHead className="text-dark-olive font-semibold text-xs uppercase tracking-wider">
+                  Status & Expiry
+                </TableHead>
+                <TableHead className="text-dark-olive font-semibold text-xs uppercase tracking-wider text-right">
+                  Actions
+                </TableHead>
+              </TableRow>
+            </TableHeader>
+            <TableBody>
+              {filtered.map((record) => {
+                const status = getVaccinationStatus(record.expiration_date);
+                const daysLeft = getDaysUntilExpiry(record.expiration_date);
+                const colors = getStatusColor(status);
+
+                return (
+                  <TableRow key={record.id} className="hover:bg-brand-50/30 transition-colors">
+                    <TableCell>
+                      <p className="text-sm font-medium text-dark-olive">{record.petName}</p>
+                      <p className="text-[11px] text-muted-foreground">{record.householdName}</p>
+                    </TableCell>
+                    <TableCell>
+                      <p className="text-sm text-dark-olive flex items-center gap-1.5">
+                        <Syringe size={13} className="text-muted-foreground" />
+                        {record.vaccine_type}
+                      </p>
+                      <p className="text-[11px] text-muted-foreground mt-0.5">
+                        By {record.administered_by}
+                      </p>
+                    </TableCell>
+                    <TableCell>
+                      <p className="text-sm text-dark-olive">{formatDate(record.date_administered)}</p>
+                    </TableCell>
+                    <TableCell>
+                      <div className="space-y-1.5">
+                        <Badge
+                          variant="outline"
+                          className={`${colors.bg} ${colors.text} ${colors.border} font-medium text-xs`}
+                        >
+                          {status}
+                        </Badge>
+                        <p className={`text-[11px] flex items-center gap-1 font-medium ${
+                          status === "Overdue" ? "text-destructive" :
+                          status === "Upcoming Renewal" ? "text-medical-blue" :
+                          "text-muted-foreground"
+                        }`}>
+                          <Clock size={11} />
+                          {daysLeft < 0
+                            ? `Expired ${Math.abs(daysLeft)} days ago`
+                            : `Expires in ${daysLeft} days`}
+                        </p>
+                      </div>
+                    </TableCell>
+                    <TableCell className="text-right">
+                      <Button variant="ghost" size="icon" className="text-muted-foreground hover:text-brand">
+                        <FileText size={16} />
+                      </Button>
+                    </TableCell>
+                  </TableRow>
+                );
+              })}
+            </TableBody>
+          </Table>
+        </Card>
+      </div>
+    </>
+  );
+}

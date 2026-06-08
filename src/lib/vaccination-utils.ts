@@ -1,0 +1,75 @@
+import { differenceInDays, isBefore, parseISO, format } from "date-fns";
+import type { VaccinationStatus } from "@/types/database";
+
+/**
+ * Determines the vaccination status based on expiration date.
+ * - "Overdue": expiration_date is in the past
+ * - "Upcoming Renewal": expiration_date is within the next 30 days
+ * - "Valid": expiration_date is more than 30 days away
+ */
+export function getVaccinationStatus(expirationDate: string): VaccinationStatus {
+  const today = new Date();
+  const expiry = parseISO(expirationDate);
+  const daysUntilExpiry = differenceInDays(expiry, today);
+
+  if (isBefore(expiry, today)) {
+    return "Overdue";
+  }
+  if (daysUntilExpiry <= 30) {
+    return "Upcoming Renewal";
+  }
+  return "Valid";
+}
+
+/**
+ * Returns the number of days until (or since) a vaccine expires.
+ * Negative values mean overdue by that many days.
+ */
+export function getDaysUntilExpiry(expirationDate: string): number {
+  const today = new Date();
+  const expiry = parseISO(expirationDate);
+  return differenceInDays(expiry, today);
+}
+
+/**
+ * Format a date string for display (e.g., "Jun 8, 2026")
+ */
+export function formatDate(dateStr: string): string {
+  return format(parseISO(dateStr), "MMM d, yyyy");
+}
+
+/**
+ * Returns CSS classes/colors for vaccination status badges.
+ */
+export function getStatusColor(status: VaccinationStatus): {
+  bg: string;
+  text: string;
+  border: string;
+} {
+  switch (status) {
+    case "Valid":
+      return {
+        bg: "bg-brand-50",
+        text: "text-brand",
+        border: "border-brand/20",
+      };
+    case "Upcoming Renewal":
+      return {
+        bg: "bg-blue-50",
+        text: "text-medical-blue",
+        border: "border-medical-blue/20",
+      };
+    case "Overdue":
+      return {
+        bg: "bg-red-50",
+        text: "text-destructive",
+        border: "border-destructive/20",
+      };
+    case "No Record":
+      return {
+        bg: "bg-muted",
+        text: "text-muted-foreground",
+        border: "border-muted-foreground/20",
+      };
+  }
+}
