@@ -33,7 +33,7 @@ export default function LoginPage() {
 
         <div className="relative z-10 flex flex-col justify-center items-center text-center px-12 w-full">
           <div className="w-32 h-32 rounded-3xl bg-white flex items-center justify-center mb-8 border border-white/20 shadow-2xl p-2">
-            <img src="/logo.png" alt="PAWSPORT Logo" className="w-full h-full object-contain" />
+            <img src="/pawsport_logo.png" alt="PAWSPORT Logo" className="w-full h-full object-contain" />
           </div>
           <h1 className="text-5xl font-bold text-white mb-4 tracking-tight">
             PAWSPORT
@@ -69,7 +69,7 @@ export default function LoginPage() {
             {/* Mobile logo */}
             <div className="lg:hidden flex items-center gap-3 mb-8 justify-center">
               <div className="w-12 h-12 rounded-xl bg-white flex items-center justify-center p-1">
-                <img src="/logo.png" alt="PAWSPORT Logo" className="w-full h-full object-contain" />
+                <img src="/pawsport_logo.png" alt="PAWSPORT Logo" className="w-full h-full object-contain" />
               </div>
               <div>
                 <h1 className="text-xl font-bold text-dark-olive">PAWSPORT</h1>

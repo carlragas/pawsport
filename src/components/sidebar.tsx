@@ -68,7 +68,7 @@ export function Sidebar({ userRole = "Admin", userName = "Staff User", staffId =
         <div className="p-6 pb-4">
           <div className="flex items-center gap-3">
             <div className="w-10 h-10 rounded-xl flex items-center justify-center shadow-md overflow-hidden bg-white">
-              <img src="/logo.png" alt="PAWSPORT Logo" className="w-full h-full object-cover" />
+              <img src="/pawsport_logo.png" alt="PAWSPORT Logo" className="w-full h-full object-cover" />
             </div>
             <div>
               <h1 className="text-lg font-bold text-dark-olive tracking-tight">
