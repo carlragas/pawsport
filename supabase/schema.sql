@@ -7,13 +7,13 @@
 CREATE EXTENSION IF NOT EXISTS "uuid-ossp";
 
 -- =============================================
--- 1. STAFF PROFILES
+-- 1. PROFILES
 -- =============================================
-CREATE TABLE staff_profiles (
+CREATE TABLE profiles (
   id UUID PRIMARY KEY REFERENCES auth.users(id) ON DELETE CASCADE,
-  staff_id VARCHAR(20) UNIQUE NOT NULL,  -- "CPE-A###" for Admins, "CPE-F###" for Facilitators
+  profile_id VARCHAR(20) UNIQUE NOT NULL,  -- "PWS-A###" (Admin), "PWS-E###" (Encoder), or "CAR-####" (Member)
   full_name VARCHAR(255) NOT NULL,
-  role VARCHAR(20) NOT NULL CHECK (role IN ('Admin', 'Facilitator')),
+  role VARCHAR(20) NOT NULL CHECK (role IN ('Admin', 'Encoder', 'Member')),
   created_at TIMESTAMPTZ DEFAULT NOW()
 );
 
@@ -21,11 +21,13 @@ CREATE TABLE staff_profiles (
 -- 2. HOUSEHOLDS
 -- =============================================
 CREATE TABLE households (
-  id UUID PRIMARY KEY DEFAULT uuid_generate_v4(),
+  id VARCHAR(20) PRIMARY KEY, -- "CAR-####"
   head_of_family VARCHAR(255) NOT NULL,
-  address_purok VARCHAR(255) NOT NULL,  -- Purok/Zone inside Brgy. Carmona
+  address TEXT NOT NULL,
   contact_number VARCHAR(20),
-  registered_by VARCHAR(20) REFERENCES staff_profiles(staff_id),
+  email_address VARCHAR(255),
+  has_pets BOOLEAN DEFAULT FALSE,
+  registered_by VARCHAR(20) REFERENCES profiles(profile_id),
   created_at TIMESTAMPTZ DEFAULT NOW()
 );
 
@@ -33,8 +35,8 @@ CREATE TABLE households (
 -- 3. PETS
 -- =============================================
 CREATE TABLE pets (
-  id UUID PRIMARY KEY DEFAULT uuid_generate_v4(),
-  household_id UUID NOT NULL REFERENCES households(id) ON DELETE CASCADE,
+  id VARCHAR(30) PRIMARY KEY, -- "CAR-####-D01" / "CAR-####-C01" (Household) | "CAR-B###-D01" / "CAR-B###-C01" (Barangay)
+  household_id VARCHAR(20) REFERENCES households(id) ON DELETE CASCADE, -- NULL if barangay-owned
   name VARCHAR(255) NOT NULL,
   species VARCHAR(10) NOT NULL CHECK (species IN ('Dog', 'Cat')),
   breed VARCHAR(100),
@@ -48,11 +50,13 @@ CREATE TABLE pets (
 -- =============================================
 CREATE TABLE vaccination_records (
   id UUID PRIMARY KEY DEFAULT uuid_generate_v4(),
-  pet_id UUID NOT NULL REFERENCES pets(id) ON DELETE CASCADE,
+  pet_id VARCHAR(30) NOT NULL REFERENCES pets(id) ON DELETE CASCADE,
   vaccine_type VARCHAR(100) NOT NULL,
+  batch_number VARCHAR(100),
   date_administered DATE NOT NULL,
   expiration_date DATE NOT NULL,
   administered_by VARCHAR(255),
+  encoded_by VARCHAR(20) REFERENCES profiles(profile_id),
   remarks TEXT,
   created_at TIMESTAMPTZ DEFAULT NOW()
 );
@@ -63,117 +67,161 @@ CREATE TABLE vaccination_records (
 CREATE INDEX idx_pets_household ON pets(household_id);
 CREATE INDEX idx_vaccination_pet ON vaccination_records(pet_id);
 CREATE INDEX idx_vaccination_expiration ON vaccination_records(expiration_date);
-CREATE INDEX idx_households_purok ON households(address_purok);
-CREATE INDEX idx_staff_role ON staff_profiles(role);
+CREATE INDEX idx_households_address ON households(address);
+CREATE INDEX idx_profiles_role ON profiles(role);
 
 -- =============================================
 -- ROW LEVEL SECURITY (RLS) Policies
 -- =============================================
 
 -- Enable RLS on all tables
-ALTER TABLE staff_profiles ENABLE ROW LEVEL SECURITY;
+ALTER TABLE profiles ENABLE ROW LEVEL SECURITY;
 ALTER TABLE households ENABLE ROW LEVEL SECURITY;
 ALTER TABLE pets ENABLE ROW LEVEL SECURITY;
 ALTER TABLE vaccination_records ENABLE ROW LEVEL SECURITY;
 
--- Staff can read their own profile
-CREATE POLICY "Staff can view own profile"
-  ON staff_profiles FOR SELECT
+-- Profiles: Users can read their own profile
+CREATE POLICY "Users can view own profile"
+  ON profiles FOR SELECT
   USING (auth.uid() = id);
 
--- Admins can view all staff profiles
-CREATE POLICY "Admins can view all staff"
-  ON staff_profiles FOR SELECT
+-- Profiles: Admins can view all profiles
+CREATE POLICY "Admins can view all profiles"
+  ON profiles FOR SELECT
   USING (
     EXISTS (
-      SELECT 1 FROM staff_profiles sp
-      WHERE sp.id = auth.uid() AND sp.role = 'Admin'
+      SELECT 1 FROM profiles p
+      WHERE p.id = auth.uid() AND p.role = 'Admin'
     )
   );
 
--- Admins can manage staff
-CREATE POLICY "Admins can insert staff"
-  ON staff_profiles FOR INSERT
+-- Profiles: Admins can manage profiles
+CREATE POLICY "Admins can insert profiles"
+  ON profiles FOR INSERT
   WITH CHECK (
     EXISTS (
-      SELECT 1 FROM staff_profiles sp
-      WHERE sp.id = auth.uid() AND sp.role = 'Admin'
+      SELECT 1 FROM profiles p
+      WHERE p.id = auth.uid() AND p.role = 'Admin'
     )
   );
 
--- All authenticated staff can view households
-CREATE POLICY "Authenticated staff can view households"
+-- Households: Staff view all, Members view their own
+CREATE POLICY "Staff view all households, Members view own"
   ON households FOR SELECT
-  USING (auth.uid() IS NOT NULL);
+  USING (
+    EXISTS (
+      SELECT 1 FROM profiles p
+      WHERE p.id = auth.uid() AND (p.role IN ('Admin', 'Encoder') OR p.profile_id = households.id)
+    )
+  );
 
--- All authenticated staff can create households
-CREATE POLICY "Authenticated staff can create households"
+-- Households: Staff can create
+CREATE POLICY "Staff can create households"
   ON households FOR INSERT
-  WITH CHECK (auth.uid() IS NOT NULL);
+  WITH CHECK (
+    EXISTS (
+      SELECT 1 FROM profiles p
+      WHERE p.id = auth.uid() AND p.role IN ('Admin', 'Encoder')
+    )
+  );
 
--- Admins can update/delete households
+-- Households: Admins can update
 CREATE POLICY "Admins can update households"
   ON households FOR UPDATE
   USING (
     EXISTS (
-      SELECT 1 FROM staff_profiles sp
-      WHERE sp.id = auth.uid() AND sp.role = 'Admin'
+      SELECT 1 FROM profiles p
+      WHERE p.id = auth.uid() AND p.role = 'Admin'
     )
   );
 
+-- Households: Admins can delete
 CREATE POLICY "Admins can delete households"
   ON households FOR DELETE
   USING (
     EXISTS (
-      SELECT 1 FROM staff_profiles sp
-      WHERE sp.id = auth.uid() AND sp.role = 'Admin'
+      SELECT 1 FROM profiles p
+      WHERE p.id = auth.uid() AND p.role = 'Admin'
     )
   );
 
--- All authenticated staff can view pets
-CREATE POLICY "Authenticated staff can view pets"
+-- Pets: Staff view all, Members view own pets
+CREATE POLICY "Staff view all pets, Members view own pets"
   ON pets FOR SELECT
-  USING (auth.uid() IS NOT NULL);
+  USING (
+    EXISTS (
+      SELECT 1 FROM profiles p
+      WHERE p.id = auth.uid() AND (p.role IN ('Admin', 'Encoder') OR p.profile_id = pets.household_id)
+    )
+  );
 
--- All authenticated staff can manage pets
-CREATE POLICY "Authenticated staff can create pets"
+-- Pets: Staff can create
+CREATE POLICY "Staff can create pets"
   ON pets FOR INSERT
-  WITH CHECK (auth.uid() IS NOT NULL);
+  WITH CHECK (
+    EXISTS (
+      SELECT 1 FROM profiles p
+      WHERE p.id = auth.uid() AND p.role IN ('Admin', 'Encoder')
+    )
+  );
 
-CREATE POLICY "Authenticated staff can update pets"
+-- Pets: Staff can update
+CREATE POLICY "Staff can update pets"
   ON pets FOR UPDATE
-  USING (auth.uid() IS NOT NULL);
+  USING (
+    EXISTS (
+      SELECT 1 FROM profiles p
+      WHERE p.id = auth.uid() AND p.role IN ('Admin', 'Encoder')
+    )
+  );
 
--- Admins can delete pets
+-- Pets: Admins can delete
 CREATE POLICY "Admins can delete pets"
   ON pets FOR DELETE
   USING (
     EXISTS (
-      SELECT 1 FROM staff_profiles sp
-      WHERE sp.id = auth.uid() AND sp.role = 'Admin'
+      SELECT 1 FROM profiles p
+      WHERE p.id = auth.uid() AND p.role = 'Admin'
     )
   );
 
--- All authenticated staff can view vaccination records
-CREATE POLICY "Authenticated staff can view vaccinations"
+-- Vaccinations: Staff view all, Members view own pets' vaccinations
+CREATE POLICY "Staff view all vaccines, Members view own"
   ON vaccination_records FOR SELECT
-  USING (auth.uid() IS NOT NULL);
+  USING (
+    EXISTS (
+      SELECT 1 FROM profiles p
+      JOIN pets pt ON pt.id = vaccination_records.pet_id
+      WHERE p.id = auth.uid() AND (p.role IN ('Admin', 'Encoder') OR p.profile_id = pt.household_id)
+    )
+  );
 
--- All authenticated staff can manage vaccination records
-CREATE POLICY "Authenticated staff can create vaccinations"
+-- Vaccinations: Staff can create
+CREATE POLICY "Staff can create vaccinations"
   ON vaccination_records FOR INSERT
-  WITH CHECK (auth.uid() IS NOT NULL);
+  WITH CHECK (
+    EXISTS (
+      SELECT 1 FROM profiles p
+      WHERE p.id = auth.uid() AND p.role IN ('Admin', 'Encoder')
+    )
+  );
 
-CREATE POLICY "Authenticated staff can update vaccinations"
+-- Vaccinations: Staff can update
+CREATE POLICY "Staff can update vaccinations"
   ON vaccination_records FOR UPDATE
-  USING (auth.uid() IS NOT NULL);
+  USING (
+    EXISTS (
+      SELECT 1 FROM profiles p
+      WHERE p.id = auth.uid() AND p.role IN ('Admin', 'Encoder')
+    )
+  );
 
--- Admins can delete vaccination records
+-- Vaccinations: Admins can delete
 CREATE POLICY "Admins can delete vaccinations"
   ON vaccination_records FOR DELETE
   USING (
     EXISTS (
-      SELECT 1 FROM staff_profiles sp
-      WHERE sp.id = auth.uid() AND sp.role = 'Admin'
+      SELECT 1 FROM profiles p
+      WHERE p.id = auth.uid() AND p.role = 'Admin'
     )
   );
