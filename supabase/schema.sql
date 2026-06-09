@@ -14,6 +14,7 @@ CREATE TABLE profiles (
   profile_id VARCHAR(20) UNIQUE NOT NULL,  -- "PWS-A###" (Admin), "PWS-E###" (Encoder), or "CAR-####" (Member)
   full_name VARCHAR(255) NOT NULL,
   role VARCHAR(20) NOT NULL CHECK (role IN ('Admin', 'Encoder', 'Member')),
+  account_status VARCHAR(20) DEFAULT 'Pending' CHECK (account_status IN ('Pending', 'Active', 'Suspended')),
   created_at TIMESTAMPTZ DEFAULT NOW()
 );
 
@@ -110,8 +111,8 @@ CREATE POLICY "Staff view all households, Members view own"
   ON households FOR SELECT
   USING (
     EXISTS (
-      SELECT 1 FROM profiles p
-      WHERE p.id = auth.uid() AND (p.role IN ('Admin', 'Encoder') OR p.profile_id = households.id)
+      SELECT 1 FROM profiles p 
+      WHERE p.id = auth.uid() AND p.account_status = 'Active' AND (p.role IN ('Admin', 'Encoder') OR p.profile_id = households.id)
     )
   );
 
@@ -151,7 +152,7 @@ CREATE POLICY "Staff view all pets, Members view own pets"
   USING (
     EXISTS (
       SELECT 1 FROM profiles p
-      WHERE p.id = auth.uid() AND (p.role IN ('Admin', 'Encoder') OR p.profile_id = pets.household_id)
+      WHERE p.id = auth.uid() AND p.account_status = 'Active' AND (p.role IN ('Admin', 'Encoder') OR p.profile_id = pets.household_id)
     )
   );
 
@@ -191,8 +192,8 @@ CREATE POLICY "Staff view all vaccines, Members view own"
   USING (
     EXISTS (
       SELECT 1 FROM profiles p
-      JOIN pets pt ON pt.id = vaccination_records.pet_id
-      WHERE p.id = auth.uid() AND (p.role IN ('Admin', 'Encoder') OR p.profile_id = pt.household_id)
+      JOIN pets ON pets.id = vaccination_records.pet_id
+      WHERE p.id = auth.uid() AND p.account_status = 'Active' AND (p.role IN ('Admin', 'Encoder') OR p.profile_id = pets.household_id)
     )
   );
 
@@ -225,3 +226,65 @@ CREATE POLICY "Admins can delete vaccinations"
       WHERE p.id = auth.uid() AND p.role = 'Admin'
     )
   );
+
+-- =============================================
+-- AUTO-PROFILE & HOUSEHOLD CREATION ON SIGN UP
+-- =============================================
+
+-- Sequence for generating unique Carmona member IDs
+CREATE SEQUENCE IF NOT EXISTS carmona_member_seq START WITH 1;
+
+-- Trigger function: runs after a new user is inserted into auth.users
+CREATE OR REPLACE FUNCTION handle_new_user()
+RETURNS TRIGGER
+LANGUAGE plpgsql
+SECURITY DEFINER SET search_path = public
+AS $$
+DECLARE
+  new_profile_id TEXT;
+  user_full_name TEXT;
+  user_contact TEXT;
+  user_address TEXT;
+BEGIN
+  -- Generate a unique Carmona member ID: CAR-0001, CAR-0002, etc.
+  new_profile_id := 'CAR-' || LPAD(nextval('carmona_member_seq')::TEXT, 4, '0');
+
+  -- Read metadata passed from supabase.auth.signUp({ options: { data: {...} } })
+  user_full_name := COALESCE(NEW.raw_user_meta_data->>'full_name', 'Unknown');
+  user_contact   := COALESCE(NEW.raw_user_meta_data->>'contact_number', '');
+  user_address   := COALESCE(NEW.raw_user_meta_data->>'address', '');
+
+  -- Insert into profiles
+  INSERT INTO public.profiles (id, profile_id, full_name, role, account_status)
+  VALUES (NEW.id, new_profile_id, user_full_name, 'Member', 'Pending');
+
+  -- Insert into households
+  INSERT INTO public.households (id, head_of_family, address, contact_number, email_address, has_pets, registered_by)
+  VALUES (
+    new_profile_id,
+    user_full_name,
+    user_address,
+    user_contact,
+    NEW.email,
+    FALSE,
+    new_profile_id
+  );
+
+  RETURN NEW;
+END;
+$$;
+
+-- Attach trigger to auth.users
+CREATE OR REPLACE TRIGGER on_auth_user_created
+  AFTER INSERT ON auth.users
+  FOR EACH ROW EXECUTE FUNCTION handle_new_user();
+
+-- Allow new users to insert their own profile (needed for the trigger running as SECURITY DEFINER)
+CREATE POLICY "Allow trigger to insert profiles"
+  ON profiles FOR INSERT
+  WITH CHECK (true);
+
+-- Allow new users to insert their own household
+CREATE POLICY "Allow trigger to insert households"
+  ON households FOR INSERT
+  WITH CHECK (true);

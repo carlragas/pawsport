@@ -1,47 +1,47 @@
 "use client";
 
 import React from "react";
-import { ContainerScroll } from "@/components/ui/container-scroll-animation";
-import { PawPrint, Shield, Syringe, Users, ChevronDown } from "lucide-react";
+import { PassportScroll } from "@/components/ui/passport-scroll";
+import { PawPrint, Shield, Syringe, Users, ChevronDown, CheckCircle2 } from "lucide-react";
 import { motion } from "framer-motion";
-import LoginSection from "./login-section";
+import AuthSection from "./auth-section";
 
 export default function LandingPage() {
   return (
     <div className="flex flex-col bg-gradient-to-b from-[#0a1f10] via-[#0f2a16] to-[#0a1f10] overflow-x-hidden">
       {/* ── Navbar ── */}
-      <nav className="fixed top-0 left-0 right-0 z-50 backdrop-blur-xl bg-[#0a1f10]/70 border-b border-white/5">
+      <nav className="fixed top-0 left-0 right-0 z-50 backdrop-blur-xl bg-[#0a1f10]/80 border-b border-white/5">
         <div className="max-w-7xl mx-auto px-6 h-16 flex items-center justify-between">
           <div className="flex items-center gap-3">
-            <div className="w-9 h-9 rounded-lg bg-white/10 border border-white/10 flex items-center justify-center p-1">
+            <div className="w-10 h-10 rounded-full flex items-center justify-center overflow-hidden shrink-0">
               <img
                 src="/pawsport_logo.png"
                 alt="Pawsport Logo"
-                className="w-full h-full object-contain"
+                className="w-[115%] h-[115%] max-w-none object-cover"
               />
             </div>
-            <span className="text-white font-bold text-lg tracking-wide">
+            <span className="text-white font-bold text-xl tracking-wide">
               PAWSPORT
             </span>
           </div>
           <a
-            href="#login"
+            href="#auth"
             className="px-5 py-2 rounded-full bg-brand hover:bg-brand-light text-white text-sm font-semibold transition-all duration-300 shadow-lg shadow-brand/30 hover:shadow-brand/50"
           >
-            Sign In
+            Get Started
           </a>
         </div>
       </nav>
 
-      {/* ── Hero with Scroll Animation ── */}
+      {/* ── Hero with Passport Scroll Animation ── */}
       <div className="relative">
         {/* Background glow effects */}
         <div className="absolute top-32 left-1/2 -translate-x-1/2 w-[600px] h-[600px] rounded-full bg-brand/8 blur-[120px] pointer-events-none" />
         <div className="absolute top-64 left-1/4 w-[300px] h-[300px] rounded-full bg-medical-blue/5 blur-[100px] pointer-events-none" />
 
-        <ContainerScroll
+        <PassportScroll
           titleComponent={
-            <div className="pt-32 md:pt-16">
+            <div className="pt-24 md:pt-8">
               <motion.div
                 initial={{ opacity: 0, y: 20 }}
                 animate={{ opacity: 1, y: 0 }}
@@ -81,80 +81,22 @@ export default function LandingPage() {
                 initial={{ opacity: 0 }}
                 animate={{ opacity: 1 }}
                 transition={{ duration: 1, delay: 1.2 }}
-                className="mt-8 flex justify-center"
+                className="mt-6 flex flex-col items-center gap-2"
               >
-                <ChevronDown className="w-6 h-6 text-white/30 animate-bounce" />
+                <span className="text-xs text-white/25 font-medium tracking-wider uppercase">Scroll to open</span>
+                <ChevronDown className="w-5 h-5 text-white/30 animate-bounce" />
               </motion.div>
             </div>
           }
-        >
-          {/* Passport booklet inside the scroll card */}
-          <div className="relative w-full h-full flex items-center justify-center bg-gradient-to-br from-[#0d2818] via-[#112e1c] to-[#0a1f10] overflow-hidden">
-            {/* Subtle texture overlay */}
-            <div className="absolute inset-0 opacity-10 bg-[radial-gradient(circle_at_50%_50%,rgba(17,145,60,0.3),transparent_70%)]" />
-
-            {/* Passport content */}
-            <div className="relative z-10 flex flex-col items-center justify-center gap-6 p-8">
-              <div className="w-20 h-20 md:w-28 md:h-28 rounded-2xl bg-white/10 border border-white/15 flex items-center justify-center p-3 shadow-2xl backdrop-blur-sm">
-                <img
-                  src="/pawsport_logo.png"
-                  alt="PAWSPORT Logo"
-                  className="w-full h-full object-contain drop-shadow-lg"
-                />
-              </div>
-
-              <div className="text-center">
-                <h2 className="text-2xl md:text-4xl font-bold text-white tracking-widest">
-                  PAWSPORT
-                </h2>
-                <div className="w-32 h-[1px] bg-gradient-to-r from-transparent via-brand-light/60 to-transparent mx-auto my-3" />
-                <p className="text-xs md:text-sm text-white/50 tracking-[0.25em] uppercase font-medium">
-                  Carmona Household Pet Care
-                </p>
-              </div>
-
-              {/* Decorative stamps */}
-              <div className="flex gap-4 md:gap-8 mt-4">
-                {[
-                  {
-                    icon: PawPrint,
-                    label: "Registered",
-                    color: "text-brand-light",
-                  },
-                  {
-                    icon: Syringe,
-                    label: "Vaccinated",
-                    color: "text-medical-blue-light",
-                  },
-                  {
-                    icon: Shield,
-                    label: "Protected",
-                    color: "text-[#4ade80]",
-                  },
-                ].map((item) => (
-                  <div
-                    key={item.label}
-                    className="flex flex-col items-center gap-2"
-                  >
-                    <div className="w-12 h-12 md:w-14 md:h-14 rounded-full border-2 border-dashed border-white/15 flex items-center justify-center">
-                      <item.icon
-                        className={`w-5 h-5 md:w-6 md:h-6 ${item.color}`}
-                      />
-                    </div>
-                    <span className="text-[9px] md:text-[10px] text-white/40 uppercase tracking-wider font-medium">
-                      {item.label}
-                    </span>
-                  </div>
-                ))}
-              </div>
-            </div>
-          </div>
-        </ContainerScroll>
+        />
       </div>
 
       {/* ── Features Section ── */}
-      <section className="relative py-24 md:py-32 -mt-40 md:-mt-64">
-        <div className="max-w-6xl mx-auto px-6">
+      {/* We use -mt-[100vh] to perfectly close the blank space gap left by the scroll animation container */}
+      <section className="relative py-24 md:py-32 -mt-[100vh] z-10">
+        {/* Dark gradient top to smoothly transition out of the sticky area */}
+        <div className="absolute top-0 inset-x-0 h-40 bg-gradient-to-b from-transparent to-[#0a1f10] pointer-events-none" />
+        <div className="max-w-6xl mx-auto px-6 relative pt-20">
           <motion.div
             initial={{ opacity: 0, y: 30 }}
             whileInView={{ opacity: 1, y: 0 }}
@@ -231,28 +173,67 @@ export default function LandingPage() {
         </div>
       </section>
 
-      {/* ── Login Section ── */}
-      <section id="login" className="relative py-24 md:py-32">
+      {/* ── How It Works Section ── */}
+      <section className="relative py-24 bg-white/[0.02] border-y border-white/[0.05]">
+        <div className="max-w-5xl mx-auto px-6">
+          <div className="text-center mb-16">
+            <h2 className="text-3xl md:text-4xl font-bold text-white">How It Works</h2>
+            <p className="text-white/40 mt-3">The Barangay Carmona Registration Process</p>
+          </div>
+
+          <div className="grid md:grid-cols-3 gap-8">
+            {[
+              {
+                step: "01",
+                title: "Register Household",
+                desc: "Sign up via the portal. A Barangay Admin will verify your residence and approve your account.",
+              },
+              {
+                step: "02",
+                title: "Add Pet Profiles",
+                desc: "Once approved, log in and add your dogs and cats to your household registry.",
+              },
+              {
+                step: "03",
+                title: "Track Vaccinations",
+                desc: "Health workers will log anti-rabies shots to your pets' digital passports.",
+              },
+            ].map((item, idx) => (
+              <motion.div
+                key={item.step}
+                initial={{ opacity: 0, y: 20 }}
+                whileInView={{ opacity: 1, y: 0 }}
+                viewport={{ once: true }}
+                transition={{ delay: idx * 0.2 }}
+                className="relative"
+              >
+                <div className="text-6xl font-black text-white/[0.03] absolute -top-6 -left-4 select-none">
+                  {item.step}
+                </div>
+                <div className="relative z-10 pt-4">
+                  <CheckCircle2 className="w-6 h-6 text-brand-light mb-4" />
+                  <h3 className="text-xl font-semibold text-white mb-2">{item.title}</h3>
+                  <p className="text-white/50 text-sm leading-relaxed">{item.desc}</p>
+                </div>
+              </motion.div>
+            ))}
+          </div>
+        </div>
+      </section>
+
+      {/* ── Auth Section (Login & Register) ── */}
+      <section id="auth" className="relative py-24 md:py-32">
         <div className="absolute inset-0 bg-gradient-to-t from-[#0a1f10] via-transparent to-transparent pointer-events-none" />
         <div className="absolute top-0 left-1/2 -translate-x-1/2 w-[500px] h-[500px] rounded-full bg-brand/5 blur-[150px] pointer-events-none" />
 
-        <div className="max-w-md mx-auto px-6 relative z-10">
+        <div className="max-w-5xl mx-auto px-6 relative z-10">
           <motion.div
             initial={{ opacity: 0, y: 30 }}
             whileInView={{ opacity: 1, y: 0 }}
             viewport={{ once: true, margin: "-100px" }}
             transition={{ duration: 0.7 }}
           >
-            <div className="text-center mb-10">
-              <h2 className="text-3xl md:text-4xl font-bold text-white">
-                Welcome Back
-              </h2>
-              <p className="text-white/40 mt-3 text-sm">
-                Sign in to access the Pawsport system
-              </p>
-            </div>
-
-            <LoginSection />
+            <AuthSection />
           </motion.div>
         </div>
       </section>
