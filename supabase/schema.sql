@@ -244,6 +244,13 @@ DECLARE
   new_profile_id TEXT;
   user_full_name TEXT;
   user_contact TEXT;
+  -- Individual address fields
+  addr_house_no TEXT;
+  addr_street_name TEXT;
+  addr_barangay TEXT;
+  addr_city TEXT;
+  addr_zip TEXT;
+  -- Formatted address
   user_address TEXT;
 BEGIN
   -- Generate a unique Carmona member ID: CAR-0001, CAR-0002, etc.
@@ -252,7 +259,24 @@ BEGIN
   -- Read metadata passed from supabase.auth.signUp({ options: { data: {...} } })
   user_full_name := COALESCE(NEW.raw_user_meta_data->>'full_name', 'Unknown');
   user_contact   := COALESCE(NEW.raw_user_meta_data->>'contact_number', '');
-  user_address   := COALESCE(NEW.raw_user_meta_data->>'address', '');
+
+  -- Read individual address fields from metadata
+  addr_house_no    := COALESCE(NEW.raw_user_meta_data->>'house_no', '');
+  addr_street_name := COALESCE(NEW.raw_user_meta_data->>'street_name', '');
+  addr_barangay    := COALESCE(NEW.raw_user_meta_data->>'barangay', '');
+  addr_city        := COALESCE(NEW.raw_user_meta_data->>'city', '');
+  addr_zip         := COALESCE(NEW.raw_user_meta_data->>'zip_code', '');
+
+  -- Format address: "House No. Street Name Street, Barangay X, City City ZIP"
+  -- Example: 1589 A. Mendoza Street, Barangay Carmona, Makati City 1207
+  user_address := addr_house_no || ' ' || addr_street_name || ' Street, '
+               || 'Barangay ' || addr_barangay || ', '
+               || addr_city || ' City ' || addr_zip;
+
+  -- Fallback: if the old single 'address' field was passed instead
+  IF addr_house_no = '' AND addr_street_name = '' THEN
+    user_address := COALESCE(NEW.raw_user_meta_data->>'address', '');
+  END IF;
 
   -- Insert into profiles
   INSERT INTO public.profiles (id, profile_id, full_name, role, account_status)

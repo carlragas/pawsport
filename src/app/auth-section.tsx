@@ -1,7 +1,7 @@
 "use client";
 
 import { useState } from "react";
-import { Eye, EyeOff, UserPlus, LogIn } from "lucide-react";
+import { Eye, EyeOff, UserPlus, LogIn, CheckCircle2, Circle } from "lucide-react";
 import { motion, AnimatePresence } from "framer-motion";
 import { createClient } from "@/utils/supabase/client";
 
@@ -15,11 +15,36 @@ export default function AuthSection() {
   // Form State
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
+  const [confirmPassword, setConfirmPassword] = useState("");
   const [fullName, setFullName] = useState("");
   const [contact, setContact] = useState("");
-  const [address, setAddress] = useState("");
+
+  // Barangay Address States
+  const [houseNo, setHouseNo] = useState("");
+  const [streetName, setStreetName] = useState("");
+  const [barangay, setBarangay] = useState("");
+  const [city, setCity] = useState("");
+  const [zipCode, setZipCode] = useState("");
 
   const supabase = createClient();
+
+  const handleContactChange = (e: React.ChangeEvent<HTMLInputElement>) => {
+    let val = e.target.value.replace(/\D/g, ""); // keep only digits
+    if (val.length > 11) val = val.substring(0, 11); // limit to 11 digits
+    
+    // format as XXXX-XXX-XXXX
+    let formatted = "";
+    if (val.length > 0) {
+      formatted += val.substring(0, 4);
+    }
+    if (val.length > 4) {
+      formatted += "-" + val.substring(4, 7);
+    }
+    if (val.length > 7) {
+      formatted += "-" + val.substring(7, 11);
+    }
+    setContact(formatted);
+  };
 
   const handleLogin = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -47,6 +72,19 @@ export default function AuthSection() {
     setError(null);
     setSuccess(null);
 
+    if (password !== confirmPassword) {
+      setError("Passwords do not match.");
+      setLoading(false);
+      return;
+    }
+
+    if (!allPasswordRequirementsMet) {
+      setError("Please meet all password requirements.");
+      setLoading(false);
+      return;
+    }
+
+    // Send raw address fields — the Supabase trigger will format them
     const { error: authError } = await supabase.auth.signUp({
       email,
       password,
@@ -54,7 +92,11 @@ export default function AuthSection() {
         data: {
           full_name: fullName,
           contact_number: contact,
-          address: address,
+          house_no: houseNo,
+          street_name: streetName,
+          barangay: barangay,
+          city: city,
+          zip_code: zipCode,
         },
       },
     });
@@ -71,10 +113,22 @@ export default function AuthSection() {
     );
     setEmail("");
     setPassword("");
+    setConfirmPassword("");
     setFullName("");
     setContact("");
-    setAddress("");
+    setHouseNo("");
+    setStreetName("");
+    setBarangay("");
+    setCity("");
+    setZipCode("");
   };
+
+  // Password requirement checks
+  const allPasswordRequirementsMet =
+    password.length >= 6 &&
+    /[A-Z]/.test(password) &&
+    /\d/.test(password) &&
+    /[!@#$%^&*()_+\-=\[\]{};':"\\|,.<>\/?`~]/.test(password);
 
   return (
     <div className="w-full max-w-md mx-auto">
@@ -224,7 +278,7 @@ export default function AuthSection() {
               <form onSubmit={handleRegister} className="space-y-4">
                 <div className="space-y-1.5">
                   <label className="text-xs font-medium text-white/70 ml-1">
-                    Full Name (Head of Family)
+                    Full Name
                   </label>
                   <input
                     type="text"
@@ -236,21 +290,20 @@ export default function AuthSection() {
                   />
                 </div>
 
-                <div className="space-y-1.5">
-                  <label className="text-xs font-medium text-white/70 ml-1">
-                    Email Address
-                  </label>
-                  <input
-                    type="email"
-                    value={email}
-                    onChange={(e) => setEmail(e.target.value)}
-                    placeholder="juan@example.com"
-                    required
-                    className="w-full h-10 px-4 rounded-xl bg-white/[0.05] border border-white/[0.08] text-white placeholder:text-white/25 focus:outline-none focus:border-[#0092D4]/60 focus:ring-1 focus:ring-[#0092D4]/30 transition-all duration-300 text-sm"
-                  />
-                </div>
-
                 <div className="grid grid-cols-2 gap-3">
+                  <div className="space-y-1.5">
+                    <label className="text-xs font-medium text-white/70 ml-1">
+                      Email Address
+                    </label>
+                    <input
+                      type="email"
+                      value={email}
+                      onChange={(e) => setEmail(e.target.value)}
+                      placeholder="juan@example.com"
+                      required
+                      className="w-full h-10 px-4 rounded-xl bg-white/[0.05] border border-white/[0.08] text-white placeholder:text-white/25 focus:outline-none focus:border-[#0092D4]/60 focus:ring-1 focus:ring-[#0092D4]/30 transition-all duration-300 text-sm"
+                    />
+                  </div>
                   <div className="space-y-1.5">
                     <label className="text-xs font-medium text-white/70 ml-1">
                       Contact Number
@@ -258,36 +311,126 @@ export default function AuthSection() {
                     <input
                       type="tel"
                       value={contact}
-                      onChange={(e) => setContact(e.target.value)}
-                      placeholder="0917..."
-                      required
-                      className="w-full h-10 px-4 rounded-xl bg-white/[0.05] border border-white/[0.08] text-white placeholder:text-white/25 focus:outline-none focus:border-[#0092D4]/60 focus:ring-1 focus:ring-[#0092D4]/30 transition-all duration-300 text-sm"
-                    />
-                  </div>
-                  <div className="space-y-1.5">
-                    <label className="text-xs font-medium text-white/70 ml-1">
-                      Password
-                    </label>
-                    <input
-                      type="password"
-                      value={password}
-                      onChange={(e) => setPassword(e.target.value)}
-                      placeholder="••••••••"
+                      onChange={handleContactChange}
+                      placeholder="XXXX-XXX-XXXX"
                       required
                       className="w-full h-10 px-4 rounded-xl bg-white/[0.05] border border-white/[0.08] text-white placeholder:text-white/25 focus:outline-none focus:border-[#0092D4]/60 focus:ring-1 focus:ring-[#0092D4]/30 transition-all duration-300 text-sm"
                     />
                   </div>
                 </div>
 
-                <div className="space-y-1.5">
+                {/* Barangay Address Section */}
+                <div className="space-y-2 border-t border-white/5 pt-3">
+                  <label className="text-xs font-semibold text-[#0092D4] tracking-wide ml-1 uppercase">
+                    Barangay Address
+                  </label>
+                  <div className="grid grid-cols-3 gap-2">
+                    <div className="space-y-1">
+                      <span className="text-[10px] text-white/55 ml-1">House No</span>
+                      <input
+                        type="text"
+                        value={houseNo}
+                        onChange={(e) => setHouseNo(e.target.value)}
+                        placeholder="123"
+                        required
+                        className="w-full h-9 px-3 rounded-xl bg-white/[0.05] border border-white/[0.08] text-white placeholder:text-white/25 focus:outline-none focus:border-[#0092D4]/60 focus:ring-1 focus:ring-[#0092D4]/30 transition-all duration-300 text-xs"
+                      />
+                    </div>
+                    <div className="col-span-2 space-y-1">
+                      <span className="text-[10px] text-white/55 ml-1">Street Name</span>
+                      <input
+                        type="text"
+                        value={streetName}
+                        onChange={(e) => setStreetName(e.target.value)}
+                        placeholder="Purok 1 / Rizal St."
+                        required
+                        className="w-full h-9 px-3 rounded-xl bg-white/[0.05] border border-white/[0.08] text-white placeholder:text-white/25 focus:outline-none focus:border-[#0092D4]/60 focus:ring-1 focus:ring-[#0092D4]/30 transition-all duration-300 text-xs"
+                      />
+                    </div>
+                  </div>
+                  <div className="grid grid-cols-3 gap-2">
+                    <div className="space-y-1">
+                      <span className="text-[10px] text-white/55 ml-1">Barangay</span>
+                      <input
+                        type="text"
+                        value={barangay}
+                        onChange={(e) => setBarangay(e.target.value)}
+                        placeholder="Carmona"
+                        required
+                        className="w-full h-9 px-3 rounded-xl bg-white/[0.05] border border-white/[0.08] text-white placeholder:text-white/25 focus:outline-none focus:border-[#0092D4]/60 focus:ring-1 focus:ring-[#0092D4]/30 transition-all duration-300 text-xs"
+                      />
+                    </div>
+                    <div className="space-y-1">
+                      <span className="text-[10px] text-white/55 ml-1">City</span>
+                      <input
+                        type="text"
+                        value={city}
+                        onChange={(e) => setCity(e.target.value)}
+                        placeholder="Makati"
+                        required
+                        className="w-full h-9 px-3 rounded-xl bg-white/[0.05] border border-white/[0.08] text-white placeholder:text-white/25 focus:outline-none focus:border-[#0092D4]/60 focus:ring-1 focus:ring-[#0092D4]/30 transition-all duration-300 text-xs"
+                      />
+                    </div>
+                    <div className="space-y-1">
+                      <span className="text-[10px] text-white/55 ml-1">ZIP Code</span>
+                      <input
+                        type="text"
+                        value={zipCode}
+                        onChange={(e) => setZipCode(e.target.value)}
+                        placeholder="1207"
+                        required
+                        className="w-full h-9 px-3 rounded-xl bg-white/[0.05] border border-white/[0.08] text-white placeholder:text-white/25 focus:outline-none focus:border-[#0092D4]/60 focus:ring-1 focus:ring-[#0092D4]/30 transition-all duration-300 text-xs"
+                      />
+                    </div>
+                  </div>
+                </div>
+
+                <div className="space-y-1.5 border-t border-white/5 pt-3">
                   <label className="text-xs font-medium text-white/70 ml-1">
-                    Complete Address (Purok/Zone)
+                    Password
                   </label>
                   <input
-                    type="text"
-                    value={address}
-                    onChange={(e) => setAddress(e.target.value)}
-                    placeholder="Purok 1, Barangay Carmona"
+                    type="password"
+                    value={password}
+                    onChange={(e) => setPassword(e.target.value)}
+                    placeholder="••••••••"
+                    required
+                    className="w-full h-10 px-4 rounded-xl bg-white/[0.05] border border-white/[0.08] text-white placeholder:text-white/25 focus:outline-none focus:border-[#0092D4]/60 focus:ring-1 focus:ring-[#0092D4]/30 transition-all duration-300 text-sm"
+                  />
+
+                  {/* Password Requirements Checklist */}
+                  {password.length > 0 && (
+                    <div className="grid grid-cols-2 gap-x-3 gap-y-1 mt-2 px-1">
+                      {[
+                        { label: "Minimum of 6 characters", met: password.length >= 6 },
+                        { label: "One uppercase letter (A–Z)", met: /[A-Z]/.test(password) },
+                        { label: "One numeric digit (0–9)", met: /\d/.test(password) },
+                        { label: "One special character (!@#$%)", met: /[!@#$%^&*()_+\-=\[\]{};':"\\|,.<>\/?`~]/.test(password) },
+                      ].map((req) => (
+                        <div key={req.label} className="flex items-center gap-1.5">
+                          {req.met ? (
+                            <CheckCircle2 className="w-3 h-3 text-brand-light shrink-0" />
+                          ) : (
+                            <Circle className="w-3 h-3 text-white/20 shrink-0" />
+                          )}
+                          <span className={`text-[10px] transition-colors duration-200 ${req.met ? "text-brand-light" : "text-white/30"}`}>
+                            {req.label}
+                          </span>
+                        </div>
+                      ))}
+                    </div>
+                  )}
+                </div>
+
+                <div className="space-y-1.5">
+                  <label className="text-xs font-medium text-white/70 ml-1">
+                    Confirm Password
+                  </label>
+                  <input
+                    type="password"
+                    value={confirmPassword}
+                    onChange={(e) => setConfirmPassword(e.target.value)}
+                    placeholder="••••••••"
                     required
                     className="w-full h-10 px-4 rounded-xl bg-white/[0.05] border border-white/[0.08] text-white placeholder:text-white/25 focus:outline-none focus:border-[#0092D4]/60 focus:ring-1 focus:ring-[#0092D4]/30 transition-all duration-300 text-sm"
                   />
@@ -295,16 +438,16 @@ export default function AuthSection() {
 
                 <button
                   type="submit"
-                  disabled={loading}
-                  className="w-full h-11 rounded-xl bg-[#0092D4] hover:bg-[#33a8dd] text-white font-semibold text-sm shadow-lg shadow-[#0092D4]/25 hover:shadow-[#0092D4]/40 transition-all duration-300 disabled:opacity-50 disabled:cursor-not-allowed mt-4"
+                  disabled={loading || !allPasswordRequirementsMet}
+                  className="w-full h-11 rounded-xl bg-[#0092D4] hover:bg-[#33a8dd] text-white font-semibold text-sm shadow-lg shadow-[#0092D4]/25 hover:shadow-[#0092D4]/40 transition-all duration-300 disabled:opacity-50 disabled:cursor-not-allowed mt-6"
                 >
                   {loading ? (
                     <span className="flex items-center justify-center gap-2">
                       <span className="w-4 h-4 border-2 border-white/30 border-t-white rounded-full animate-spin" />
-                      Submitting...
+                      Signing up...
                     </span>
                   ) : (
-                    "Submit Application"
+                    "Sign Up"
                   )}
                 </button>
               </form>

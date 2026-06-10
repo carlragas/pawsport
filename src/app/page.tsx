@@ -26,6 +26,10 @@ export default function LandingPage() {
           </div>
           <a
             href="#auth"
+            onClick={(e) => {
+              e.preventDefault();
+              document.getElementById("auth")?.scrollIntoView({ behavior: "smooth" });
+            }}
             className="px-5 py-2 rounded-full bg-brand hover:bg-brand-light text-white text-sm font-semibold transition-all duration-300 shadow-lg shadow-brand/30 hover:shadow-brand/50"
           >
             Get Started

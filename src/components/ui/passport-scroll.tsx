@@ -20,15 +20,15 @@ export const PassportScroll = ({
   const bookScale = useTransform(scrollYProgress, [0, 0.3], [0.9, 1]);
   // Inside content fades in as cover opens
   const insideOpacity = useTransform(scrollYProgress, [0.15, 0.4], [0, 1]);
-  // Title moves up as scroll progresses
-  const titleY = useTransform(scrollYProgress, [0, 0.3], [0, -60]);
+  // Title moves up slightly as scroll progresses
+  const titleY = useTransform(scrollYProgress, [0, 0.3], [0, -20]);
 
   return (
     <div
       ref={containerRef}
       className="h-[200vh] relative"
     >
-      <div className="sticky top-0 h-screen flex flex-col items-center justify-center overflow-hidden">
+      <div className="sticky top-0 h-screen flex flex-col items-center justify-center pt-16 md:pt-24 overflow-hidden">
         {/* Title above the passport */}
         <motion.div
           style={{ y: titleY }}
@@ -49,28 +49,30 @@ export const PassportScroll = ({
           >
             {/* ── Page Stack (Depth) ── */}
             <div 
-              className="absolute top-[2px] bottom-[2px] right-[-3px] left-0 rounded-r-2xl z-0 border-y border-r border-[#d4c9b0]/50"
-              style={{ background: "repeating-linear-gradient(to bottom, #fdfbf7, #fdfbf7 2px, #e8e0d0 3px)" }}
+              className="absolute top-[2px] bottom-[2px] right-[-3px] left-0 rounded-r-2xl border-y border-r border-[#d4c9b0]/50"
+              style={{ background: "repeating-linear-gradient(to bottom, #fdfbf7, #fdfbf7 2px, #e8e0d0 3px)", transform: "translateZ(-2px)" }}
             />
             <div 
-              className="absolute top-[5px] bottom-[5px] right-[-6px] left-0 rounded-r-2xl z-0 border-y border-r border-[#d4c9b0]/50"
-              style={{ background: "repeating-linear-gradient(to bottom, #fdfbf7, #fdfbf7 2px, #e8e0d0 3px)" }}
+              className="absolute top-[5px] bottom-[5px] right-[-6px] left-0 rounded-r-2xl border-y border-r border-[#d4c9b0]/50"
+              style={{ background: "repeating-linear-gradient(to bottom, #fdfbf7, #fdfbf7 2px, #e8e0d0 3px)", transform: "translateZ(-4px)" }}
             />
             <div 
-              className="absolute top-[8px] bottom-[8px] right-[-9px] left-0 rounded-r-2xl z-0 border-y border-r border-[#d4c9b0]/50"
+              className="absolute top-[8px] bottom-[8px] right-[-9px] left-0 rounded-r-2xl border-y border-r border-[#d4c9b0]/50"
               style={{
                 background: "repeating-linear-gradient(to bottom, #fdfbf7, #fdfbf7 2px, #e8e0d0 3px)",
                 boxShadow: "10px 10px 30px rgba(0,0,0,0.3)",
+                transform: "translateZ(-6px)"
               }}
             />
 
             {/* ── Inside Pages (always behind cover) ── */}
             <div
-              className="absolute inset-0 rounded-r-2xl rounded-l-sm overflow-hidden z-10"
+              className="absolute inset-0 rounded-r-2xl rounded-l-sm overflow-hidden"
               style={{
                 background:
                   "linear-gradient(135deg, #f5f0e8 0%, #ede6d6 40%, #f0ead8 100%)",
                 boxShadow: "inset 2px 0 8px rgba(0,0,0,0.1), inset -2px 0 4px rgba(255,255,255,0.5)",
+                transform: "translateZ(0px)",
               }}
             >
               {/* Spine shadow on the left */}
@@ -91,8 +93,7 @@ export const PassportScroll = ({
               </div>
 
               {/* Inside Content */}
-              <motion.div
-                style={{ opacity: insideOpacity }}
+              <div
                 className="relative z-10 flex flex-col justify-between h-full p-5 md:p-8 text-[#3D4A3E]"
               >
                 {/* Header */}
@@ -227,7 +228,7 @@ export const PassportScroll = ({
                   <br />
                   BC202606109M2606105&lt;&lt;&lt;&lt;&lt;&lt;&lt;&lt;&lt;&lt;&lt;&lt;&lt;&lt;&lt;&lt;&lt;&lt;&lt;&lt;&lt;&lt;02
                 </div>
-              </motion.div>
+              </div>
             </div>
 
             {/* ── Front Cover (opens on scroll) ── */}
@@ -236,8 +237,9 @@ export const PassportScroll = ({
                 rotateY: coverRotate,
                 transformOrigin: "left center",
                 transformStyle: "preserve-3d",
+                z: 1, // ensure the cover stays strictly in front of inside pages when closed
               }}
-              className="absolute inset-0 rounded-r-2xl rounded-l-sm z-20 shadow-[6px_6px_30px_rgba(0,0,0,0.4)]"
+              className="absolute inset-0 rounded-r-2xl rounded-l-sm shadow-[6px_6px_30px_rgba(0,0,0,0.4)]"
             >
               {/* Cover Thickness Layer */}
               <div 
