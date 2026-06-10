@@ -137,7 +137,7 @@ export default function VaccinationsPage() {
           <Table>
             <TableHeader>
               <TableRow className="border-white/10 hover:bg-white/5">
-                <TableHead className="text-white/70 font-semibold text-xs uppercase tracking-wider">
+                <TableHead className="text-white/70 font-semibold text-xs uppercase tracking-wider pl-6">
                   Pet & Owner
                 </TableHead>
                 <TableHead className="text-white/70 font-semibold text-xs uppercase tracking-wider">
@@ -149,7 +149,7 @@ export default function VaccinationsPage() {
                 <TableHead className="text-white/70 font-semibold text-xs uppercase tracking-wider">
                   Status & Expiry
                 </TableHead>
-                <TableHead className="text-white/70 font-semibold text-xs uppercase tracking-wider text-right">
+                <TableHead className="text-white/70 font-semibold text-xs uppercase tracking-wider text-right pr-6">
                   Actions
                 </TableHead>
               </TableRow>
@@ -162,7 +162,7 @@ export default function VaccinationsPage() {
 
                 return (
                   <TableRow key={record.id} className="border-white/5 hover:bg-white/5 transition-colors">
-                    <TableCell>
+                    <TableCell className="pl-6">
                       <p className="text-sm font-medium text-white/90">{record.petName}</p>
                       <p className="text-[11px] text-white/50">{record.householdName}</p>
                     </TableCell>
@@ -198,7 +198,7 @@ export default function VaccinationsPage() {
                         </p>
                       </div>
                     </TableCell>
-                    <TableCell className="text-right">
+                    <TableCell className="text-right pr-6">
                       <Button variant="ghost" size="icon" className="text-white/50 hover:text-brand hover:bg-brand/10">
                         <FileText size={16} />
                       </Button>

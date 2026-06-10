@@ -29,8 +29,8 @@ import {
   SelectTrigger,
   SelectValue,
 } from "@/components/ui/select";
-import { Search, Dog, Cat, Syringe, MapPin, Plus, Loader2 } from "lucide-react";
-import { supabase } from "@/lib/supabase";
+import { Search, Dog, Cat, Syringe, MapPin, Plus, Loader2, Edit, LayoutGrid, List, Upload, Camera, Trash2, User, Phone, Mail } from "lucide-react";
+import { createClient } from "@/utils/supabase/client";
 
 export default function PetsPage() {
   const [pets, setPets] = useState<any[]>([]);
@@ -38,11 +38,20 @@ export default function PetsPage() {
   const [loading, setLoading] = useState(true);
   
   const [search, setSearch] = useState("");
-  const [speciesFilter, setSpeciesFilter] = useState("All");
-  const [statusFilter, setStatusFilter] = useState("All");
+  const [speciesFilter, setSpeciesFilter] = useState("All Species");
+  const [statusFilter, setStatusFilter] = useState("All Status");
+  const [viewMode, setViewMode] = useState<"table" | "card">("card");
 
   const [dialogOpen, setDialogOpen] = useState(false);
+  const [editDialogOpen, setEditDialogOpen] = useState(false);
   const [submitting, setSubmitting] = useState(false);
+
+  // Image upload states
+  const [registerImageFile, setRegisterImageFile] = useState<File | null>(null);
+  const [registerImagePreview, setRegisterImagePreview] = useState<string>("");
+  const [editImageFile, setEditImageFile] = useState<File | null>(null);
+  const [editImagePreview, setEditImagePreview] = useState<string>("");
+
   const [formData, setFormData] = useState({
     name: "",
     species: "",
@@ -50,6 +59,18 @@ export default function PetsPage() {
     gender: "",
     household_id: "",
   });
+  const [editFormData, setEditFormData] = useState({
+    id: "",
+    name: "",
+    species: "",
+    breed: "",
+    gender: "",
+    household_id: "",
+    status: "Active",
+    image_url: "",
+  });
+
+  const supabase = createClient();
 
   const fetchData = async () => {
     setLoading(true);
@@ -59,7 +80,7 @@ export default function PetsPage() {
         .from("pets")
         .select(`
           *,
-          households ( id, head_of_family, address )
+          households ( id, head_of_family, address, contact_number, email_address )
         `)
         .order("created_at", { ascending: false });
 
@@ -69,6 +90,8 @@ export default function PetsPage() {
         ...p,
         householdName: p.households?.head_of_family || "Unknown",
         purok: p.households?.address || "Unknown",
+        contactNumber: p.households?.contact_number || "—",
+        emailAddress: p.households?.email_address || "—",
       }));
       setPets(formattedPets);
 
@@ -86,11 +109,36 @@ export default function PetsPage() {
     fetchData();
   }, []);
 
+  const uploadImage = async (file: File, petId: string): Promise<string> => {
+    const fileExt = file.name.split(".").pop();
+    const fileName = `${petId}-${Date.now()}.${fileExt}`;
+    
+    const { error: uploadError } = await supabase.storage
+      .from("pet-photos")
+      .upload(fileName, file, {
+        cacheControl: "3600",
+        upsert: true,
+      });
+
+    if (uploadError) throw uploadError;
+
+    const { data: { publicUrl } } = supabase.storage
+      .from("pet-photos")
+      .getPublicUrl(fileName);
+
+    return publicUrl;
+  };
+
   const handleRegister = async (e: React.FormEvent) => {
     e.preventDefault();
     setSubmitting(true);
     try {
       const id = "CAR-P" + Math.floor(1000 + Math.random() * 9000);
+      let imageUrl = null;
+
+      if (registerImageFile) {
+        imageUrl = await uploadImage(registerImageFile, id);
+      }
 
       const { error } = await supabase.from("pets").insert({
         id,
@@ -99,16 +147,73 @@ export default function PetsPage() {
         breed: formData.breed,
         gender: formData.gender,
         household_id: formData.household_id,
-        status: "Active"
+        status: "Active",
+        image_url: imageUrl,
       });
 
       if (error) throw error;
 
       setDialogOpen(false);
       setFormData({ name: "", species: "", breed: "", gender: "", household_id: "" });
+      setRegisterImageFile(null);
+      setRegisterImagePreview("");
       fetchData();
     } catch (err) {
       console.error("Error creating pet:", err);
+    } finally {
+      setSubmitting(false);
+    }
+  };
+
+  const handleEditOpen = (pet: any) => {
+    setEditFormData({
+      id: pet.id,
+      name: pet.name,
+      species: pet.species,
+      breed: pet.breed || "",
+      gender: pet.gender,
+      household_id: pet.household_id || "",
+      status: pet.status || "Active",
+      image_url: pet.image_url || "",
+    });
+    setEditImageFile(null);
+    setEditImagePreview(pet.image_url || "");
+    setEditDialogOpen(true);
+  };
+
+  const handleUpdatePet = async (e: React.FormEvent) => {
+    e.preventDefault();
+    setSubmitting(true);
+    try {
+      let imageUrl = editFormData.image_url;
+
+      if (editImageFile) {
+        imageUrl = await uploadImage(editImageFile, editFormData.id);
+      } else if (editImagePreview === "") {
+        imageUrl = "";
+      }
+
+      const { error } = await supabase
+        .from("pets")
+        .update({
+          name: editFormData.name,
+          species: editFormData.species,
+          breed: editFormData.breed,
+          gender: editFormData.gender,
+          household_id: editFormData.household_id,
+          status: editFormData.status,
+          image_url: imageUrl || null,
+        })
+        .eq("id", editFormData.id);
+
+      if (error) throw error;
+
+      setEditDialogOpen(false);
+      setEditImageFile(null);
+      setEditImagePreview("");
+      fetchData();
+    } catch (err) {
+      console.error("Error updating pet:", err);
     } finally {
       setSubmitting(false);
     }
@@ -118,8 +223,8 @@ export default function PetsPage() {
     const matchesSearch =
       pet.name.toLowerCase().includes(search.toLowerCase()) ||
       pet.householdName.toLowerCase().includes(search.toLowerCase());
-    const matchesSpecies = speciesFilter === "All" || pet.species === speciesFilter;
-    const matchesStatus = statusFilter === "All" || pet.status === statusFilter;
+    const matchesSpecies = speciesFilter === "All Species" || pet.species === speciesFilter;
+    const matchesStatus = statusFilter === "All Status" || pet.status === statusFilter;
     return matchesSearch && matchesSpecies && matchesStatus;
   });
 
@@ -144,13 +249,13 @@ export default function PetsPage() {
                 className="pl-9 h-10 bg-white/5 border border-white/10 text-white placeholder:text-white/30"
               />
             </div>
-            <div className="flex gap-3 w-full sm:w-auto">
+            <div className="flex gap-3 w-full sm:w-auto items-center">
               <Select value={speciesFilter} onValueChange={(val) => setSpeciesFilter(val || "")}>
                 <SelectTrigger className="w-full sm:w-36 h-10 bg-white/5 border-white/10 text-white">
                   <SelectValue placeholder="Species" />
                 </SelectTrigger>
                 <SelectContent>
-                  <SelectItem value="All">All Species</SelectItem>
+                  <SelectItem value="All Species">All Species</SelectItem>
                   <SelectItem value="Dog">Dogs</SelectItem>
                   <SelectItem value="Cat">Cats</SelectItem>
                 </SelectContent>
@@ -160,12 +265,44 @@ export default function PetsPage() {
                   <SelectValue placeholder="Status" />
                 </SelectTrigger>
                 <SelectContent>
-                  <SelectItem value="All">All Status</SelectItem>
+                  <SelectItem value="All Status">All Status</SelectItem>
                   <SelectItem value="Active">Active</SelectItem>
                   <SelectItem value="Deceased">Deceased</SelectItem>
                   <SelectItem value="Relocated">Relocated</SelectItem>
                 </SelectContent>
               </Select>
+
+              {/* View Switcher Toggle */}
+              <div className="flex items-center bg-white/5 border border-white/10 rounded-lg p-0.5 shrink-0 self-stretch sm:self-auto h-10">
+                <Button
+                  variant="ghost"
+                  size="icon"
+                  type="button"
+                  onClick={() => setViewMode("table")}
+                  className={`h-8 w-8 rounded-md ${
+                    viewMode === "table"
+                      ? "bg-brand text-white hover:bg-brand hover:text-white"
+                      : "text-white/60 hover:text-white hover:bg-white/5"
+                  }`}
+                  title="Table View"
+                >
+                  <List size={16} />
+                </Button>
+                <Button
+                  variant="ghost"
+                  size="icon"
+                  type="button"
+                  onClick={() => setViewMode("card")}
+                  className={`h-8 w-8 rounded-md ${
+                    viewMode === "card"
+                      ? "bg-brand text-white hover:bg-brand hover:text-white"
+                      : "text-white/60 hover:text-white hover:bg-white/5"
+                  }`}
+                  title="Card View"
+                >
+                  <LayoutGrid size={16} />
+                </Button>
+              </div>
             </div>
           </div>
 
@@ -178,7 +315,7 @@ export default function PetsPage() {
           </Button>
 
           <Dialog open={dialogOpen} onOpenChange={setDialogOpen}>
-            <DialogContent className="sm:max-w-md">
+            <DialogContent className="sm:max-w-md bg-[#0f2a16] border-white/10 text-white">
               <DialogHeader>
                 <DialogTitle className="text-white/90">
                   Register New Pet
@@ -188,6 +325,59 @@ export default function PetsPage() {
                 onSubmit={handleRegister}
                 className="space-y-4 mt-2"
               >
+                {/* Photo Upload Zone */}
+                <div className="space-y-2">
+                  <Label className="text-white/90 font-medium">Pet Photo</Label>
+                  <div className="flex items-center gap-4">
+                    {registerImagePreview ? (
+                      <div className="relative w-20 h-20 rounded-lg overflow-hidden border border-white/10 bg-zinc-950 shrink-0">
+                        {/* eslint-disable-next-line @next/next/no-img-element */}
+                        <img
+                          src={registerImagePreview}
+                          alt="Preview"
+                          className="w-full h-full object-cover"
+                        />
+                        <button
+                          type="button"
+                          onClick={() => {
+                            setRegisterImageFile(null);
+                            setRegisterImagePreview("");
+                          }}
+                          className="absolute inset-0 bg-black/60 flex items-center justify-center opacity-0 hover:opacity-100 transition-opacity"
+                        >
+                          <Trash2 size={16} className="text-destructive" />
+                        </button>
+                      </div>
+                    ) : (
+                      <label
+                        htmlFor="register-photo-upload"
+                        className="w-20 h-20 rounded-lg border border-dashed border-white/20 hover:border-brand/40 bg-white/5 hover:bg-white/10 flex flex-col items-center justify-center text-white/40 hover:text-white/70 cursor-pointer transition-colors shrink-0"
+                      >
+                        <Camera size={20} />
+                        <span className="text-[10px] mt-1">Upload</span>
+                        <input
+                          type="file"
+                          id="register-photo-upload"
+                          accept="image/*"
+                          className="hidden"
+                          onChange={(e) => {
+                            const file = e.target.files?.[0];
+                            if (file) {
+                              setRegisterImageFile(file);
+                              setRegisterImagePreview(URL.createObjectURL(file));
+                            }
+                          }}
+                        />
+                      </label>
+                    )}
+                    <div className="text-xs text-white/40 space-y-1">
+                      <p className="font-medium text-white/60">Upload a pet image</p>
+                      <p>Support format: PNG, JPG, JPEG, WEBP.</p>
+                      <p>Recommended square aspect ratio.</p>
+                    </div>
+                  </div>
+                </div>
+
                 <div className="space-y-2">
                   <Label className="text-white/90">Pet Name</Label>
                   <Input
@@ -203,10 +393,10 @@ export default function PetsPage() {
                     <Label className="text-white/90">Species</Label>
                     <Select
                       value={formData.species}
-                      onValueChange={(val) => setFormData({ ...formData, species: val })}
+                      onValueChange={(val) => setFormData({ ...formData, species: val || "" })}
                       required
                     >
-                      <SelectTrigger className="border-white/10 bg-white/5 text-white">
+                      <SelectTrigger className="w-full border-white/10 bg-white/5 text-white">
                         <SelectValue placeholder="Select" />
                       </SelectTrigger>
                       <SelectContent>
@@ -219,10 +409,10 @@ export default function PetsPage() {
                     <Label className="text-white/90">Gender</Label>
                     <Select
                       value={formData.gender}
-                      onValueChange={(val) => setFormData({ ...formData, gender: val })}
+                      onValueChange={(val) => setFormData({ ...formData, gender: val || "" })}
                       required
                     >
-                      <SelectTrigger className="border-white/10 bg-white/5 text-white">
+                      <SelectTrigger className="w-full border-white/10 bg-white/5 text-white">
                         <SelectValue placeholder="Select" />
                       </SelectTrigger>
                       <SelectContent>
@@ -236,7 +426,7 @@ export default function PetsPage() {
                   <Label className="text-white/90">Breed</Label>
                   <Input
                     placeholder="e.g. Aspin, Puspin"
-                    className="border-white/10 bg-white/5 text-white"
+                    className="border-white/10 bg-white/5 text-white w-full"
                     value={formData.breed}
                     onChange={(e) => setFormData({ ...formData, breed: e.target.value })}
                   />
@@ -245,10 +435,10 @@ export default function PetsPage() {
                   <Label className="text-white/90">Household</Label>
                   <Select
                     value={formData.household_id}
-                    onValueChange={(val) => setFormData({ ...formData, household_id: val })}
+                    onValueChange={(val) => setFormData({ ...formData, household_id: val || "" })}
                     required
                   >
-                    <SelectTrigger className="border-white/10 bg-white/5 text-white">
+                    <SelectTrigger className="w-full border-white/10 bg-white/5 text-white">
                       <SelectValue placeholder="Select household" />
                     </SelectTrigger>
                     <SelectContent>
@@ -265,6 +455,7 @@ export default function PetsPage() {
                     type="button"
                     variant="outline"
                     onClick={() => setDialogOpen(false)}
+                    className="bg-white/5 border-white/10 text-white hover:bg-white/10"
                   >
                     Cancel
                   </Button>
@@ -280,6 +471,186 @@ export default function PetsPage() {
               </form>
             </DialogContent>
           </Dialog>
+
+          <Dialog open={editDialogOpen} onOpenChange={setEditDialogOpen}>
+            <DialogContent className="sm:max-w-md bg-[#0f2a16] border-white/10 text-white">
+              <DialogHeader>
+                <DialogTitle className="text-white/90 flex items-center justify-between">
+                  <span>Edit Pet Details</span>
+                  {editFormData.id && (
+                    <span className="font-mono text-xs text-white/40 bg-white/5 border border-white/10 px-2 py-0.5 rounded mr-4">
+                      {editFormData.id}
+                    </span>
+                  )}
+                </DialogTitle>
+              </DialogHeader>
+              <form
+                onSubmit={handleUpdatePet}
+                className="space-y-4 mt-2"
+              >
+                {/* Photo Upload Zone */}
+                <div className="space-y-2">
+                  <Label className="text-white/90 font-medium">Pet Photo</Label>
+                  <div className="flex items-center gap-4">
+                    {editImagePreview ? (
+                      <div className="relative w-20 h-20 rounded-lg overflow-hidden border border-white/10 bg-zinc-950 shrink-0">
+                        {/* eslint-disable-next-line @next/next/no-img-element */}
+                        <img
+                          src={editImagePreview}
+                          alt="Preview"
+                          className="w-full h-full object-cover"
+                        />
+                        <button
+                          type="button"
+                          onClick={() => {
+                            setEditImageFile(null);
+                            setEditImagePreview("");
+                          }}
+                          className="absolute inset-0 bg-black/60 flex items-center justify-center opacity-0 hover:opacity-100 transition-opacity"
+                        >
+                          <Trash2 size={16} className="text-destructive" />
+                        </button>
+                      </div>
+                    ) : (
+                      <label
+                        htmlFor="edit-photo-upload"
+                        className="w-20 h-20 rounded-lg border border-dashed border-white/20 hover:border-brand/40 bg-white/5 hover:bg-white/10 flex flex-col items-center justify-center text-white/40 hover:text-white/70 cursor-pointer transition-colors shrink-0"
+                      >
+                        <Camera size={20} />
+                        <span className="text-[10px] mt-1">Upload</span>
+                        <input
+                          type="file"
+                          id="edit-photo-upload"
+                          accept="image/*"
+                          className="hidden"
+                          onChange={(e) => {
+                            const file = e.target.files?.[0];
+                            if (file) {
+                              setEditImageFile(file);
+                              setEditImagePreview(URL.createObjectURL(file));
+                            }
+                          }}
+                        />
+                      </label>
+                    )}
+                    <div className="text-xs text-white/40 space-y-1">
+                      <p className="font-medium text-white/60">Upload a pet image</p>
+                      <p>Support format: PNG, JPG, JPEG, WEBP.</p>
+                      <p>Recommended square aspect ratio.</p>
+                    </div>
+                  </div>
+                </div>
+
+                <div className="space-y-2">
+                  <Label className="text-white/90">Pet Name</Label>
+                  <Input
+                    placeholder="e.g. Bantay"
+                    className="border-white/10 bg-white/5 text-white w-full"
+                    value={editFormData.name}
+                    onChange={(e) => setEditFormData({ ...editFormData, name: e.target.value })}
+                    required
+                  />
+                </div>
+                <div className="grid grid-cols-2 gap-4">
+                  <div className="space-y-2">
+                    <Label className="text-white/90">Species</Label>
+                    <Select
+                      value={editFormData.species}
+                      onValueChange={(val) => setEditFormData({ ...editFormData, species: val || "" })}
+                      required
+                    >
+                      <SelectTrigger className="w-full border-white/10 bg-white/5 text-white">
+                        <SelectValue placeholder="Select" />
+                      </SelectTrigger>
+                      <SelectContent>
+                        <SelectItem value="Dog">Dog</SelectItem>
+                        <SelectItem value="Cat">Cat</SelectItem>
+                      </SelectContent>
+                    </Select>
+                  </div>
+                  <div className="space-y-2">
+                    <Label className="text-white/90">Gender</Label>
+                    <Select
+                      value={editFormData.gender}
+                      onValueChange={(val) => setEditFormData({ ...editFormData, gender: val || "" })}
+                      required
+                    >
+                      <SelectTrigger className="w-full border-white/10 bg-white/5 text-white">
+                        <SelectValue placeholder="Select" />
+                      </SelectTrigger>
+                      <SelectContent>
+                        <SelectItem value="Male">Male</SelectItem>
+                        <SelectItem value="Female">Female</SelectItem>
+                      </SelectContent>
+                    </Select>
+                  </div>
+                </div>
+                <div className="space-y-2">
+                  <Label className="text-white/90">Breed</Label>
+                  <Input
+                    placeholder="e.g. Aspin, Puspin"
+                    className="border-white/10 bg-white/5 text-white w-full"
+                    value={editFormData.breed}
+                    onChange={(e) => setEditFormData({ ...editFormData, breed: e.target.value })}
+                  />
+                </div>
+                <div className="space-y-2">
+                  <Label className="text-white/90">Household</Label>
+                  <Select
+                    value={editFormData.household_id}
+                    onValueChange={(val) => setEditFormData({ ...editFormData, household_id: val || "" })}
+                    required
+                  >
+                    <SelectTrigger className="w-full border-white/10 bg-white/5 text-white">
+                      <SelectValue placeholder="Select household" />
+                    </SelectTrigger>
+                    <SelectContent>
+                      {households.map((h) => (
+                        <SelectItem key={h.id} value={h.id}>
+                          {h.head_of_family}
+                        </SelectItem>
+                      ))}
+                    </SelectContent>
+                  </Select>
+                </div>
+                <div className="space-y-2">
+                  <Label className="text-white/90">Status</Label>
+                  <Select
+                    value={editFormData.status}
+                    onValueChange={(val) => setEditFormData({ ...editFormData, status: val || "" })}
+                    required
+                  >
+                    <SelectTrigger className="w-full border-white/10 bg-white/5 text-white">
+                      <SelectValue placeholder="Select status" />
+                    </SelectTrigger>
+                    <SelectContent>
+                      <SelectItem value="Active">Active</SelectItem>
+                      <SelectItem value="Deceased">Deceased</SelectItem>
+                      <SelectItem value="Relocated">Relocated</SelectItem>
+                    </SelectContent>
+                  </Select>
+                </div>
+                <div className="flex justify-end gap-3 pt-2">
+                  <Button
+                    type="button"
+                    variant="outline"
+                    onClick={() => setEditDialogOpen(false)}
+                    className="bg-white/5 border-white/10 text-white hover:bg-white/10"
+                  >
+                    Cancel
+                  </Button>
+                  <Button
+                    type="submit"
+                    className="bg-brand hover:bg-brand-light text-white"
+                    disabled={submitting}
+                  >
+                    {submitting ? <Loader2 size={16} className="animate-spin mr-2" /> : null}
+                    Save Changes
+                  </Button>
+                </div>
+              </form>
+            </DialogContent>
+          </Dialog>
         </div>
 
         <p className="text-sm text-white/50">
@@ -287,111 +658,286 @@ export default function PetsPage() {
           pet{filtered.length !== 1 ? "s" : ""}
         </p>
 
-        <Card className="bg-white/[0.03] border border-white/[0.06] backdrop-blur-sm overflow-hidden">
-          <Table>
-            <TableHeader>
-              <TableRow className="border-white/10 hover:bg-white/5">
-                <TableHead className="text-white/70 font-semibold text-xs uppercase tracking-wider">
-                  Pet Profile
-                </TableHead>
-                <TableHead className="text-white/70 font-semibold text-xs uppercase tracking-wider">
-                  Breed / Gender
-                </TableHead>
-                <TableHead className="text-white/70 font-semibold text-xs uppercase tracking-wider">
-                  Household
-                </TableHead>
-                <TableHead className="text-white/70 font-semibold text-xs uppercase tracking-wider">
-                  Status
-                </TableHead>
-                <TableHead className="text-white/70 font-semibold text-xs uppercase tracking-wider text-right">
-                  Actions
-                </TableHead>
-              </TableRow>
-            </TableHeader>
-            <TableBody>
-              {loading ? (
-                <TableRow>
-                  <TableCell colSpan={5} className="text-center py-10">
-                    <Loader2 size={24} className="animate-spin text-brand mx-auto mb-2" />
-                    <p className="text-white/50">Loading pets...</p>
-                  </TableCell>
+        {viewMode === "table" ? (
+          <Card className="bg-white/[0.03] border border-white/[0.06] backdrop-blur-sm overflow-hidden">
+            <Table>
+              <TableHeader>
+                <TableRow className="border-white/10 hover:bg-white/5">
+                  <TableHead className="text-white/70 font-semibold text-xs uppercase tracking-wider pl-6">
+                    Pet Profile
+                  </TableHead>
+                  <TableHead className="text-white/70 font-semibold text-xs uppercase tracking-wider">
+                    Breed / Gender
+                  </TableHead>
+                  <TableHead className="text-white/70 font-semibold text-xs uppercase tracking-wider">
+                    Household
+                  </TableHead>
+                  <TableHead className="text-white/70 font-semibold text-xs uppercase tracking-wider">
+                    Status
+                  </TableHead>
+                  <TableHead className="text-white/70 font-semibold text-xs uppercase tracking-wider text-right pr-6">
+                    Actions
+                  </TableHead>
                 </TableRow>
-              ) : filtered.length === 0 ? (
-                <TableRow>
-                  <TableCell colSpan={5} className="text-center py-10 text-white/50">
-                    No pets found. Register one above to get started.
-                  </TableCell>
-                </TableRow>
-              ) : (
-                filtered.map((pet) => (
-                  <TableRow key={pet.id} className="border-white/5 hover:bg-white/5 transition-colors">
-                    <TableCell>
-                      <div className="flex items-center gap-3">
-                        <div
-                          className={`w-9 h-9 rounded-full flex items-center justify-center shadow-sm border ${
-                            pet.species === "Dog"
-                              ? "bg-amber-500/10 text-amber-600 dark:text-amber-400 border-amber-500/20"
-                              : "bg-purple-500/10 text-purple-600 dark:text-purple-400 border-purple-500/20"
+              </TableHeader>
+              <TableBody>
+                {loading ? (
+                  <TableRow>
+                    <TableCell colSpan={5} className="text-center py-10">
+                      <Loader2 size={24} className="animate-spin text-brand mx-auto mb-2" />
+                      <p className="text-white/50">Loading pets...</p>
+                    </TableCell>
+                  </TableRow>
+                ) : filtered.length === 0 ? (
+                  <TableRow>
+                    <TableCell colSpan={5} className="text-center py-10 text-white/50">
+                      No pets found. Register one above to get started.
+                    </TableCell>
+                  </TableRow>
+                ) : (
+                  filtered.map((pet) => (
+                    <TableRow key={pet.id} className="border-white/5 hover:bg-white/5 transition-colors">
+                      <TableCell className="pl-6">
+                        <div className="flex items-center gap-3">
+                          <div
+                            className={`w-9 h-9 rounded-full flex items-center justify-center shadow-sm border shrink-0 overflow-hidden ${
+                              pet.species === "Dog"
+                                ? "bg-amber-500/10 text-amber-600 dark:text-amber-400 border-amber-500/20"
+                                : "bg-purple-500/10 text-purple-600 dark:text-purple-400 border-purple-500/20"
+                            }`}
+                          >
+                            {pet.image_url ? (
+                              // eslint-disable-next-line @next/next/no-img-element
+                              <img src={pet.image_url} alt={pet.name} className="w-full h-full object-cover" />
+                            ) : pet.species === "Dog" ? (
+                              <Dog size={16} />
+                            ) : (
+                              <Cat size={16} />
+                            )}
+                          </div>
+                          <div>
+                            <div className="flex items-center gap-2">
+                              <span className="text-sm font-medium text-white/90">{pet.name}</span>
+                              {pet.id && (
+                                <span className="font-mono text-[10px] text-white/60 bg-white/5 border border-white/10 px-1.5 py-0.5 rounded leading-none">
+                                  {pet.id}
+                                </span>
+                              )}
+                            </div>
+                            <p className="text-[11px] text-white/50">{pet.species}</p>
+                          </div>
+                        </div>
+                      </TableCell>
+                      <TableCell>
+                        <p className="text-sm text-white/80">{pet.breed || "—"}</p>
+                        <p className="text-[11px] text-white/50">{pet.gender}</p>
+                      </TableCell>
+                      <TableCell>
+                        <Link
+                          href={`/households/${pet.household_id}`}
+                          className="text-sm font-medium text-brand-light hover:underline flex items-center gap-1.5"
+                        >
+                          {pet.householdName}
+                        </Link>
+                        <div className="flex items-center gap-1 text-[11px] text-white/40 mt-0.5">
+                          <MapPin size={10} />
+                          {pet.purok}
+                        </div>
+                      </TableCell>
+                      <TableCell>
+                        <Badge
+                          variant="outline"
+                          className={`text-xs ${
+                            pet.status === "Active"
+                              ? "bg-brand/10 text-brand border-brand/20"
+                              : pet.status === "Deceased"
+                              ? "bg-destructive/10 text-destructive border-destructive/20"
+                              : "bg-white/10 text-white/50 border-white/20"
                           }`}
                         >
-                          {pet.species === "Dog" ? <Dog size={16} /> : <Cat size={16} />}
+                          {pet.status}
+                        </Badge>
+                      </TableCell>
+                      <TableCell className="text-right pr-6">
+                        <div className="flex items-center justify-end gap-1">
+                          <Button
+                            variant="ghost"
+                            size="icon"
+                            onClick={() => handleEditOpen(pet)}
+                            className="h-8 w-8 text-white/50 hover:text-brand hover:bg-brand/10"
+                          >
+                            <Edit size={15} />
+                          </Button>
+                          <Link href={`/vaccinations?pet=${pet.id}`}>
+                            <Button
+                              variant="ghost"
+                              size="sm"
+                              className="text-medical-blue hover:bg-medical-blue/10 hover:text-medical-blue"
+                            >
+                              <Syringe size={14} className="mr-1.5" />
+                              Vaccines
+                            </Button>
+                          </Link>
                         </div>
-                        <div>
-                          <p className="text-sm font-medium text-white/90">{pet.name}</p>
-                          <p className="text-[11px] text-white/50">{pet.species}</p>
-                        </div>
+                      </TableCell>
+                    </TableRow>
+                  ))
+                )}
+              </TableBody>
+            </Table>
+          </Card>
+        ) : (
+          /* Card View Grid */
+          <div className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 lg:grid-cols-4 xl:grid-cols-5 gap-6">
+            {loading ? (
+              <div className="col-span-full text-center py-10">
+                <Loader2 size={24} className="animate-spin text-brand mx-auto mb-2" />
+                <p className="text-white/50">Loading pets...</p>
+              </div>
+            ) : filtered.length === 0 ? (
+              <div className="col-span-full text-center py-10 text-white/50 bg-white/[0.03] border border-white/[0.06] rounded-xl">
+                No registered pets found matching search filters.
+              </div>
+            ) : (
+              filtered.map((pet) => (
+                <Card key={pet.id} className="w-full max-w-[300px] mx-auto sm:mx-0 bg-white/[0.03] border border-white/[0.06] backdrop-blur-sm overflow-hidden flex flex-col group hover:border-brand/30 transition-all duration-300 hover:shadow-lg hover:shadow-black/20">
+                  {/* Photo Header */}
+                  <div className="relative aspect-square w-full bg-zinc-950 flex items-center justify-center overflow-hidden border-b border-white/[0.06]">
+                    {pet.image_url ? (
+                      // eslint-disable-next-line @next/next/no-img-element
+                      <img
+                        src={pet.image_url}
+                        alt={pet.name}
+                        className="w-full h-full object-cover group-hover:scale-105 transition-transform duration-500"
+                      />
+                    ) : (
+                      <div className="absolute inset-0 bg-gradient-to-br from-[#0f2a16]/40 to-zinc-900 flex flex-col items-center justify-center text-white/20 gap-2">
+                        {pet.species === "Dog" ? (
+                          <Dog size={48} className="stroke-[1.5]" />
+                        ) : (
+                          <Cat size={48} className="stroke-[1.5]" />
+                        )}
+                        <span className="text-[10px] uppercase tracking-wider font-semibold text-white/30">
+                          No Photo
+                        </span>
                       </div>
-                    </TableCell>
-                    <TableCell>
-                      <p className="text-sm text-white/80">{pet.breed || "—"}</p>
-                      <p className="text-[11px] text-white/50">{pet.gender}</p>
-                    </TableCell>
-                    <TableCell>
-                      <Link
-                        href={`/households/${pet.household_id}`}
-                        className="text-sm font-medium text-brand-light hover:underline flex items-center gap-1.5"
-                      >
-                        {pet.householdName}
-                      </Link>
-                      <div className="flex items-center gap-1 text-[11px] text-white/40 mt-0.5">
-                        <MapPin size={10} />
-                        {pet.purok}
-                      </div>
-                    </TableCell>
-                    <TableCell>
+                    )}
+                    
+                    {/* Status Badge overlay */}
+                    <div className="absolute top-3 right-3">
                       <Badge
                         variant="outline"
-                        className={`text-xs ${
+                        className={`text-xs backdrop-blur-md font-medium border ${
                           pet.status === "Active"
-                            ? "bg-brand/10 text-brand border-brand/20"
+                            ? "bg-brand/20 text-brand border-brand/30"
                             : pet.status === "Deceased"
-                            ? "bg-destructive/10 text-destructive border-destructive/20"
-                            : "bg-white/10 text-white/50 border-white/20"
+                            ? "bg-destructive/20 text-destructive border-destructive/30"
+                            : "bg-white/10 text-white/70 border-white/20"
                         }`}
                       >
                         {pet.status}
                       </Badge>
-                    </TableCell>
-                    <TableCell className="text-right">
-                      <div className="flex items-center justify-end gap-1">
-                        <Link href={`/vaccinations?pet=${pet.id}`}>
-                          <Button
-                            variant="ghost"
-                            size="sm"
-                            className="text-medical-blue hover:bg-medical-blue/10 hover:text-medical-blue"
-                          >
-                            <Syringe size={14} className="mr-1.5" />
-                            Vaccines
-                          </Button>
-                        </Link>
+                    </div>
+
+                    {/* Species Badge overlay */}
+                    <div className="absolute top-3 left-3">
+                      <Badge
+                        variant="outline"
+                        className="bg-zinc-950/85 text-zinc-100 border-zinc-800/80 text-[10px] uppercase font-bold backdrop-blur-xs shadow-md"
+                      >
+                        {pet.species}
+                      </Badge>
+                    </div>
+                  </div>
+
+                  {/* Card Details */}
+                  <div className="pt-3 px-5 pb-5 flex-1 flex flex-col justify-between space-y-4">
+                    <div className="space-y-3">
+                      {/* Name & ID */}
+                      <div className="flex items-center justify-between gap-3">
+                        <h4 className="text-xl font-bold text-white group-hover:text-brand-light transition-colors truncate tracking-tight">
+                          {pet.name}
+                        </h4>
+                        {pet.id && (
+                          <span className="font-mono text-xs text-white/60 bg-white/5 border border-white/10 px-2 py-1 rounded-md leading-none shrink-0 font-medium shadow-sm">
+                            {pet.id}
+                          </span>
+                        )}
                       </div>
-                    </TableCell>
-                  </TableRow>
-                ))
-              )}
-            </TableBody>
-          </Table>
-        </Card>
+                      <p className="text-[13px] text-white/50 font-medium">
+                        {pet.species} &bull; {pet.breed ? `${pet.breed} • ` : ""}{pet.gender}
+                      </p>
+
+                      <div className="border-t border-white/[0.06] pt-3.5 space-y-2.5 text-[11px]">
+                        {/* Owner / Household */}
+                        <div className="flex items-center gap-2 text-white/80">
+                          <User size={13} className="text-brand-light/75 shrink-0" />
+                          <span className="text-white/40">Owner:</span>
+                          <Link
+                            href={`/households/${pet.household_id}`}
+                            className="font-semibold text-brand-light hover:text-brand hover:underline truncate"
+                          >
+                            {pet.householdName}
+                          </Link>
+                        </div>
+
+                        {/* Contact Info */}
+                        <div className="flex items-center gap-2 text-white/80">
+                          <Phone size={13} className="text-amber-500/85 shrink-0" />
+                          <span className="text-white/40">Contact:</span>
+                          <span className="text-white/70 font-mono text-[10px]">
+                            {pet.contactNumber}
+                          </span>
+                        </div>
+
+                        {/* Email Info */}
+                        <div className="flex items-center gap-2 text-white/80">
+                          <Mail size={13} className="text-sky-400/80 shrink-0" />
+                          <span className="text-white/40">Email:</span>
+                          <span className="text-white/70 truncate" title={pet.emailAddress}>
+                            {pet.emailAddress}
+                          </span>
+                        </div>
+
+                        {/* Address */}
+                        <div className="flex items-start gap-2 text-white/80">
+                          <MapPin size={13} className="text-[#0092D4]/85 shrink-0 mt-0.5" />
+                          <span className="text-white/40">Address:</span>
+                          <span className="text-white/70 truncate" title={pet.purok}>
+                            {pet.purok}
+                          </span>
+                        </div>
+                      </div>
+                    </div>
+
+                    {/* Actions */}
+                    <div className="flex items-center gap-2 pt-3 border-t border-white/[0.06]">
+                      <Link href={`/vaccinations?pet=${pet.id}`} className="flex-1">
+                        <Button
+                          variant="outline"
+                          size="sm"
+                          className="w-full text-xs text-medical-blue border-medical-blue/20 bg-medical-blue/5 hover:bg-medical-blue/15 hover:text-medical-blue hover:border-medical-blue/40 transition-all"
+                        >
+                          <Syringe size={13} className="mr-1.5" />
+                          Vaccines
+                        </Button>
+                      </Link>
+                      <Button
+                        variant="outline"
+                        size="sm"
+                        onClick={() => handleEditOpen(pet)}
+                        className="text-xs text-white/60 border-white/10 hover:border-white/20 hover:text-white hover:bg-white/5 transition-all"
+                      >
+                        <Edit size={13} className="mr-1.5" />
+                        Edit
+                      </Button>
+                    </div>
+                  </div>
+                </Card>
+              ))
+            )}
+          </div>
+        )}
       </div>
     </>
   );

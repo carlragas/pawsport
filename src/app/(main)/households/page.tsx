@@ -34,6 +34,7 @@ import {
   Search,
   MapPin,
   Phone,
+  Mail,
   PawPrint,
   Eye,
   Edit,
@@ -41,29 +42,23 @@ import {
   Loader2,
 } from "lucide-react";
 import type { Household } from "@/types/database";
-import { supabase } from "@/lib/supabase";
-
-const purokOptions = [
-  "All Puroks",
-  "Purok 1 - Sampaguita",
-  "Purok 2 - Rosal",
-  "Purok 3 - Dahlia",
-  "Purok 4 - Ilang-Ilang",
-];
+import { createClient } from "@/utils/supabase/client";
 
 export default function HouseholdsPage() {
   const [households, setHouseholds] = useState<(Household & { petCount: number })[]>([]);
   const [loading, setLoading] = useState(true);
   const [search, setSearch] = useState("");
-  const [purokFilter, setPurokFilter] = useState("All Puroks");
   
   const [dialogOpen, setDialogOpen] = useState(false);
   const [submitting, setSubmitting] = useState(false);
   const [formData, setFormData] = useState({
     head_of_family: "",
-    address_purok: "",
+    address: "",
     contact_number: "",
+    email_address: "",
   });
+
+  const supabase = createClient();
 
   const fetchHouseholds = async () => {
     setLoading(true);
@@ -80,7 +75,6 @@ export default function HouseholdsPage() {
 
       const formatted = (data || []).map((h: any) => ({
         ...h,
-        address_purok: h.address, // Mapping schema address to UI field
         petCount: h.pets?.[0]?.count || 0,
       }));
 
@@ -116,15 +110,16 @@ export default function HouseholdsPage() {
       const { error } = await supabase.from("households").insert({
         id,
         head_of_family: formData.head_of_family,
-        address: formData.address_purok,
+        address: formData.address,
         contact_number: formData.contact_number,
+        email_address: formData.email_address || null,
         registered_by: profileId,
       });
 
       if (error) throw error;
 
       setDialogOpen(false);
-      setFormData({ head_of_family: "", address_purok: "", contact_number: "" });
+      setFormData({ head_of_family: "", address: "", contact_number: "", email_address: "" });
       fetchHouseholds();
     } catch (err) {
       console.error("Error creating household:", err);
@@ -134,12 +129,12 @@ export default function HouseholdsPage() {
   };
 
   const filtered = households.filter((h) => {
-    const matchesSearch =
+    return (
       h.head_of_family.toLowerCase().includes(search.toLowerCase()) ||
-      h.contact_number?.includes(search);
-    const matchesPurok =
-      purokFilter === "All Puroks" || h.address_purok === purokFilter;
-    return matchesSearch && matchesPurok;
+      h.contact_number?.includes(search) ||
+      h.address?.toLowerCase().includes(search.toLowerCase()) ||
+      h.email_address?.toLowerCase().includes(search.toLowerCase())
+    );
   });
 
   return (
@@ -158,24 +153,12 @@ export default function HouseholdsPage() {
                 className="absolute left-3 top-1/2 -translate-y-1/2 text-muted-foreground"
               />
               <Input
-                placeholder="Search by name or contact..."
+                placeholder="Search by name, address, contact, or email..."
                 value={search}
                 onChange={(e) => setSearch(e.target.value)}
-                className="pl-9 h-10 bg-white/5 border border-white/10 text-white placeholder:text-white/30"
+                className="pl-9 h-10 bg-white/5 border border-white/10 text-white placeholder:text-white/30 w-full"
               />
             </div>
-            <Select value={purokFilter} onValueChange={(val) => setPurokFilter(val || "")}>
-              <SelectTrigger className="w-full sm:w-56 h-10 bg-white/5 border-white/10 text-white">
-                <SelectValue />
-              </SelectTrigger>
-              <SelectContent>
-                {purokOptions.map((p) => (
-                  <SelectItem key={p} value={p}>
-                    {p}
-                  </SelectItem>
-                ))}
-              </SelectContent>
-            </Select>
           </div>
 
           <Button 
@@ -186,7 +169,7 @@ export default function HouseholdsPage() {
             Add Household
           </Button>
           <Dialog open={dialogOpen} onOpenChange={setDialogOpen}>
-            <DialogContent className="sm:max-w-md">
+            <DialogContent className="sm:max-w-md bg-[#0f2a16] border-white/10 text-white">
               <DialogHeader>
                 <DialogTitle className="text-white/90">
                   Register New Household
@@ -200,38 +183,47 @@ export default function HouseholdsPage() {
                   <Label className="text-white/90">Head of Family</Label>
                   <Input
                     placeholder="Full name"
-                    className="border-white/10 bg-white/5 text-white"
+                    className="border-white/10 bg-white/5 text-white w-full h-10"
                     value={formData.head_of_family}
                     onChange={(e) => setFormData({ ...formData, head_of_family: e.target.value })}
                     required
                   />
                 </div>
                 <div className="space-y-2">
-                  <Label className="text-white/90">Purok / Zone</Label>
-                  <Select
-                    value={formData.address_purok}
-                    onValueChange={(val) => setFormData({ ...formData, address_purok: val })}
+                  <Label className="text-white/90">Address</Label>
+                  <Input
+                    placeholder="Full home address"
+                    className="border-white/10 bg-white/5 text-white w-full h-10"
+                    value={formData.address}
+                    onChange={(e) => setFormData({ ...formData, address: e.target.value })}
                     required
-                  >
-                    <SelectTrigger className="border-white/10 bg-white/5 text-white">
-                      <SelectValue placeholder="Select purok" />
-                    </SelectTrigger>
-                    <SelectContent>
-                      {purokOptions.slice(1).map((p) => (
-                        <SelectItem key={p} value={p}>
-                          {p}
-                        </SelectItem>
-                      ))}
-                    </SelectContent>
-                  </Select>
+                  />
                 </div>
                 <div className="space-y-2">
                   <Label className="text-white/90">Contact Number</Label>
                   <Input
                     placeholder="09XX-XXX-XXXX"
-                    className="border-white/10 bg-white/5 text-white"
+                    className="border-white/10 bg-white/5 text-white w-full h-10"
                     value={formData.contact_number}
-                    onChange={(e) => setFormData({ ...formData, contact_number: e.target.value })}
+                    onChange={(e) => {
+                      let val = e.target.value.replace(/\D/g, "");
+                      if (val.length > 11) val = val.substring(0, 11);
+                      let formatted = "";
+                      if (val.length > 0) formatted += val.substring(0, 4);
+                      if (val.length > 4) formatted += "-" + val.substring(4, 7);
+                      if (val.length > 7) formatted += "-" + val.substring(7, 11);
+                      setFormData({ ...formData, contact_number: formatted });
+                    }}
+                  />
+                </div>
+                <div className="space-y-2">
+                  <Label className="text-white/90">Email Address</Label>
+                  <Input
+                    type="email"
+                    placeholder="email@example.com"
+                    className="border-white/10 bg-white/5 text-white w-full h-10"
+                    value={formData.email_address}
+                    onChange={(e) => setFormData({ ...formData, email_address: e.target.value })}
                   />
                 </div>
                 <div className="flex justify-end gap-3 pt-2">
@@ -239,6 +231,7 @@ export default function HouseholdsPage() {
                     type="button"
                     variant="outline"
                     onClick={() => setDialogOpen(false)}
+                    className="bg-white/5 border-white/10 text-white hover:bg-white/10"
                   >
                     Cancel
                   </Button>
@@ -270,14 +263,17 @@ export default function HouseholdsPage() {
           <Table>
             <TableHeader>
               <TableRow className="border-white/10 hover:bg-white/5">
-                <TableHead className="text-white/70 font-semibold text-xs uppercase tracking-wider">
+                <TableHead className="text-white/70 font-semibold text-xs uppercase tracking-wider pl-6">
                   Head of Family
                 </TableHead>
                 <TableHead className="text-white/70 font-semibold text-xs uppercase tracking-wider">
-                  Purok / Zone
+                  Address
                 </TableHead>
                 <TableHead className="text-white/70 font-semibold text-xs uppercase tracking-wider">
                   Contact
+                </TableHead>
+                <TableHead className="text-white/70 font-semibold text-xs uppercase tracking-wider">
+                  Email
                 </TableHead>
                 <TableHead className="text-white/70 font-semibold text-xs uppercase tracking-wider">
                   Pets
@@ -285,7 +281,7 @@ export default function HouseholdsPage() {
                 <TableHead className="text-white/70 font-semibold text-xs uppercase tracking-wider">
                   Registered By
                 </TableHead>
-                <TableHead className="text-white/70 font-semibold text-xs uppercase tracking-wider text-right">
+                <TableHead className="text-white/70 font-semibold text-xs uppercase tracking-wider text-right pr-6">
                   Actions
                 </TableHead>
               </TableRow>
@@ -293,14 +289,14 @@ export default function HouseholdsPage() {
             <TableBody>
               {loading ? (
                 <TableRow>
-                  <TableCell colSpan={6} className="text-center py-10">
+                  <TableCell colSpan={7} className="text-center py-10">
                     <Loader2 size={24} className="animate-spin text-brand mx-auto mb-2" />
                     <p className="text-white/50">Loading households...</p>
                   </TableCell>
                 </TableRow>
               ) : filtered.length === 0 ? (
                 <TableRow>
-                  <TableCell colSpan={6} className="text-center py-10 text-white/50">
+                  <TableCell colSpan={7} className="text-center py-10 text-white/50">
                     No households found. Register one above to get started.
                   </TableCell>
                 </TableRow>
@@ -310,21 +306,31 @@ export default function HouseholdsPage() {
                     key={h.id}
                     className="border-white/5 hover:bg-white/5 transition-colors"
                   >
-                    <TableCell>
+                    <TableCell className="pl-6">
                       <p className="text-sm font-medium text-white/90">
                         {h.head_of_family}
                       </p>
                     </TableCell>
                     <TableCell>
                       <div className="flex items-center gap-1.5 text-sm text-white/80">
-                        <MapPin size={13} className="text-white/40" />
-                        {h.address_purok}
+                        <MapPin size={13} className="text-white/40 shrink-0" />
+                        <span className="truncate max-w-[200px]" title={h.address}>
+                          {h.address}
+                        </span>
                       </div>
                     </TableCell>
                     <TableCell>
                       <div className="flex items-center gap-1.5 text-sm text-white/80">
-                        <Phone size={13} className="text-white/40" />
+                        <Phone size={13} className="text-white/40 shrink-0" />
                         {h.contact_number || "—"}
+                      </div>
+                    </TableCell>
+                    <TableCell>
+                      <div className="flex items-center gap-1.5 text-sm text-white/80">
+                        <Mail size={13} className="text-white/40 shrink-0" />
+                        <span className="truncate max-w-[180px]" title={h.email_address || undefined}>
+                          {h.email_address || "—"}
+                        </span>
                       </div>
                     </TableCell>
                     <TableCell>
@@ -348,7 +354,7 @@ export default function HouseholdsPage() {
                         {h.registered_by || "Unknown"}
                       </Badge>
                     </TableCell>
-                    <TableCell className="text-right">
+                    <TableCell className="text-right pr-6">
                       <div className="flex items-center justify-end gap-1">
                         <Link href={`/households/${h.id}`}>
                           <Button
@@ -359,13 +365,6 @@ export default function HouseholdsPage() {
                             <Eye size={15} />
                           </Button>
                         </Link>
-                        <Button
-                          variant="ghost"
-                          size="icon"
-                          className="h-8 w-8 text-white/50 hover:text-medical-blue"
-                        >
-                          <Edit size={15} />
-                        </Button>
                         <Button
                           variant="ghost"
                           size="icon"

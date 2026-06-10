@@ -16,8 +16,9 @@ export interface StaffProfile {
 export interface Household {
   id: string;
   head_of_family: string;
-  address_purok: string;
+  address: string;
   contact_number: string | null;
+  email_address?: string | null;
   registered_by: string | null;
   created_at: string;
 }

@@ -42,6 +42,8 @@ import {
   Edit,
   Trash2,
   Loader2,
+  AlertCircle,
+  FileX,
 } from "lucide-react";
 import {
   getVaccinationStatus,
@@ -49,7 +51,7 @@ import {
   getStatusColor,
 } from "@/lib/vaccination-utils";
 import type { VaccinationStatus } from "@/types/database";
-import { supabase } from "@/lib/supabase";
+import { createClient } from "@/utils/supabase/client";
 
 function StatusBadge({ status }: { status: VaccinationStatus }) {
   const colors = getStatusColor(status);
@@ -75,6 +77,9 @@ export default function HouseholdDetailPage({
   const [loading, setLoading] = useState(true);
   const [submitting, setSubmitting] = useState(false);
   const [addPetOpen, setAddPetOpen] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+
+  const supabase = createClient();
 
   const [formData, setFormData] = useState({
     name: "",
@@ -225,13 +230,6 @@ export default function HouseholdDetailPage({
                   </div>
                 </div>
               </div>
-              <Button
-                variant="outline"
-                className="border-medical-blue text-medical-blue hover:bg-medical-blue/10"
-              >
-                <Edit size={14} className="mr-2" />
-                Edit
-              </Button>
             </div>
           </CardContent>
         </Card>
@@ -252,7 +250,7 @@ export default function HouseholdDetailPage({
             Add Pet
           </Button>
           <Dialog open={addPetOpen} onOpenChange={setAddPetOpen}>
-            <DialogContent className="sm:max-w-md">
+            <DialogContent className="sm:max-w-md bg-[#0f2a16] border-white/10 text-white">
               <DialogHeader>
                 <DialogTitle className="text-white/90">
                   Add Pet to {data.head_of_family}
@@ -277,10 +275,10 @@ export default function HouseholdDetailPage({
                     <Label className="text-white/90">Species</Label>
                     <Select
                       value={formData.species}
-                      onValueChange={(val) => setFormData({ ...formData, species: val })}
+                      onValueChange={(val) => setFormData({ ...formData, species: val || "" })}
                       required
                     >
-                      <SelectTrigger className="border-white/10 bg-white/5 text-white">
+                      <SelectTrigger className="w-full border-white/10 bg-white/5 text-white">
                         <SelectValue placeholder="Select" />
                       </SelectTrigger>
                       <SelectContent>
@@ -293,10 +291,10 @@ export default function HouseholdDetailPage({
                     <Label className="text-white/90">Gender</Label>
                     <Select
                       value={formData.gender}
-                      onValueChange={(val) => setFormData({ ...formData, gender: val })}
+                      onValueChange={(val) => setFormData({ ...formData, gender: val || "" })}
                       required
                     >
-                      <SelectTrigger className="border-white/10 bg-white/5 text-white">
+                      <SelectTrigger className="w-full border-white/10 bg-white/5 text-white">
                         <SelectValue placeholder="Select" />
                       </SelectTrigger>
                       <SelectContent>
@@ -310,7 +308,7 @@ export default function HouseholdDetailPage({
                   <Label className="text-white/90">Breed</Label>
                   <Input
                     placeholder="e.g. Aspin, Puspin, Shih Tzu"
-                    className="border-white/10 bg-white/5 text-white"
+                    className="border-white/10 bg-white/5 text-white w-full"
                     value={formData.breed}
                     onChange={(e) => setFormData({ ...formData, breed: e.target.value })}
                   />
@@ -320,6 +318,7 @@ export default function HouseholdDetailPage({
                     type="button"
                     variant="outline"
                     onClick={() => setAddPetOpen(false)}
+                    className="bg-white/5 border-white/10 text-white hover:bg-white/10"
                   >
                     Cancel
                   </Button>
@@ -341,7 +340,7 @@ export default function HouseholdDetailPage({
           <Table>
             <TableHeader>
               <TableRow className="border-white/10 hover:bg-white/5">
-                <TableHead className="text-white/70 font-semibold text-xs uppercase tracking-wider">
+                <TableHead className="text-white/70 font-semibold text-xs uppercase tracking-wider pl-6">
                   Pet
                 </TableHead>
                 <TableHead className="text-white/70 font-semibold text-xs uppercase tracking-wider">
@@ -356,7 +355,7 @@ export default function HouseholdDetailPage({
                 <TableHead className="text-white/70 font-semibold text-xs uppercase tracking-wider">
                   Vaccine Status
                 </TableHead>
-                <TableHead className="text-white/70 font-semibold text-xs uppercase tracking-wider text-right">
+                <TableHead className="text-white/70 font-semibold text-xs uppercase tracking-wider text-right pr-6">
                   Actions
                 </TableHead>
               </TableRow>
@@ -378,7 +377,7 @@ export default function HouseholdDetailPage({
                       key={pet.id}
                       className="border-white/5 hover:bg-white/5 transition-colors"
                     >
-                      <TableCell>
+                      <TableCell className="pl-6">
                         <div className="flex items-center gap-2">
                           <div
                             className={`w-8 h-8 rounded-full flex items-center justify-center border ${
@@ -393,9 +392,14 @@ export default function HouseholdDetailPage({
                               <Cat size={16} />
                             )}
                           </div>
-                          <p className="text-sm font-medium text-white/90">
-                            {pet.name}
-                          </p>
+                          <div className="flex items-center gap-2">
+                            <span className="text-sm font-medium text-white/90">{pet.name}</span>
+                            {pet.id && (
+                              <span className="font-mono text-[10px] text-white/60 bg-white/5 border border-white/10 px-1.5 py-0.5 rounded leading-none">
+                                {pet.id}
+                              </span>
+                            )}
+                          </div>
                         </div>
                       </TableCell>
                       <TableCell className="text-sm text-white/80">
@@ -421,7 +425,7 @@ export default function HouseholdDetailPage({
                       <TableCell>
                         <StatusBadge status={vacStatus} />
                       </TableCell>
-                      <TableCell className="text-right">
+                      <TableCell className="text-right pr-6">
                         <div className="flex items-center justify-end gap-1">
                           <Link href={`/vaccinations?pet=${pet.id}`}>
                             <Button

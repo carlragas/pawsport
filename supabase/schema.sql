@@ -43,6 +43,7 @@ CREATE TABLE pets (
   breed VARCHAR(100),
   gender VARCHAR(10) NOT NULL CHECK (gender IN ('Male', 'Female')),
   status VARCHAR(20) DEFAULT 'Active' CHECK (status IN ('Active', 'Deceased', 'Relocated')),
+  image_url TEXT,
   created_at TIMESTAMPTZ DEFAULT NOW()
 );
 
@@ -312,3 +313,48 @@ CREATE POLICY "Allow trigger to insert profiles"
 CREATE POLICY "Allow trigger to insert households"
   ON households FOR INSERT
   WITH CHECK (true);
+
+-- =============================================
+-- 5. STORAGE POLICIES (pet-photos bucket)
+-- =============================================
+-- Note: Buckets are created via dashboard or admin scripts
+-- Public read access to pet photos
+CREATE POLICY "Public Access to Pet Photos" ON storage.objects
+  FOR SELECT USING (bucket_id = 'pet-photos');
+
+-- Allow staff to upload pet photos
+CREATE POLICY "Allow Staff to Upload Pet Photos" ON storage.objects
+  FOR INSERT WITH CHECK (
+    bucket_id = 'pet-photos' 
+    AND (
+      EXISTS (
+        SELECT 1 FROM public.profiles p
+        WHERE p.id = auth.uid() AND p.role IN ('Admin', 'Encoder')
+      )
+    )
+  );
+
+-- Allow staff to update pet photos
+CREATE POLICY "Allow Staff to Update Pet Photos" ON storage.objects
+  FOR UPDATE USING (
+    bucket_id = 'pet-photos'
+    AND (
+      EXISTS (
+        SELECT 1 FROM public.profiles p
+        WHERE p.id = auth.uid() AND p.role IN ('Admin', 'Encoder')
+      )
+    )
+  );
+
+-- Allow staff to delete pet photos
+CREATE POLICY "Allow Staff to Delete Pet Photos" ON storage.objects
+  FOR DELETE USING (
+    bucket_id = 'pet-photos'
+    AND (
+      EXISTS (
+        SELECT 1 FROM public.profiles p
+        WHERE p.id = auth.uid() AND p.role IN ('Admin', 'Encoder')
+      )
+    )
+  );
+

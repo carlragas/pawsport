@@ -1,7 +1,7 @@
 "use client";
 
 import Link from "next/link";
-import { usePathname } from "next/navigation";
+import { usePathname, useRouter } from "next/navigation";
 import {
   LayoutDashboard,
   Home,
@@ -14,10 +14,11 @@ import {
   User,
   Users,
 } from "lucide-react";
-import { useState } from "react";
+import { useState, useEffect } from "react";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
 import { Separator } from "@/components/ui/separator";
+import { createClient } from "@/utils/supabase/client";
 
 const navItems = [
   { label: "Dashboard", href: "/dashboard", icon: LayoutDashboard },
@@ -33,9 +34,50 @@ interface SidebarProps {
   staffId?: string;
 }
 
-export function Sidebar({ userRole = "Admin", userName = "Staff User", staffId = "CPE-A001" }: SidebarProps) {
+export function Sidebar() {
   const pathname = usePathname();
+  const router = useRouter();
   const [mobileOpen, setMobileOpen] = useState(false);
+  
+  const [profile, setProfile] = useState<{
+    full_name: string;
+    role: string;
+    profile_id: string;
+  } | null>(null);
+  const [loading, setLoading] = useState(true);
+
+  const supabase = createClient();
+
+  useEffect(() => {
+    async function loadUser() {
+      const { data: { session } } = await supabase.auth.getSession();
+      if (!session) {
+        router.push("/");
+        return;
+      }
+
+      const { data: userData } = await supabase.auth.getUser();
+      if (userData?.user?.id) {
+        const { data } = await supabase
+          .from("profiles")
+          .select("full_name, role, profile_id")
+          .eq("id", userData.user.id)
+          .maybeSingle();
+        
+        if (data) {
+          setProfile(data);
+        }
+      }
+      setLoading(false);
+    }
+    
+    loadUser();
+  }, [router]);
+
+  const handleSignOut = async () => {
+    await supabase.auth.signOut();
+    router.push("/");
+  };
 
   return (
     <>
@@ -112,7 +154,7 @@ export function Sidebar({ userRole = "Admin", userName = "Staff User", staffId =
             );
           })}
           
-          {userRole === "Admin" && (
+          {profile?.role === "Admin" && (
             <Link
               href="/users"
               onClick={() => setMobileOpen(false)}
@@ -136,34 +178,41 @@ export function Sidebar({ userRole = "Admin", userName = "Staff User", staffId =
  
         {/* User Info */}
         <div className="p-4 space-y-3">
-          <div className="flex items-center gap-3">
-            <div className="w-9 h-9 rounded-full bg-white/5 border border-white/10 flex items-center justify-center">
-              <Shield size={16} className="text-brand-light" />
-            </div>
-            <div className="flex-1 min-w-0">
-              <p className="text-sm font-medium text-white truncate">
-                {userName}
-              </p>
-              <div className="flex items-center gap-1.5">
-                <Badge
-                  variant="outline"
-                  className={`text-[10px] px-1.5 py-0 h-4 ${
-                    userRole === "Admin"
-                      ? "border-brand/30 text-brand bg-brand/5"
-                      : "border-medical-blue/30 text-medical-blue bg-medical-blue/5"
-                  }`}
-                >
-                  {userRole}
+          {loading ? (
+            <div className="h-10 bg-white/5 animate-pulse rounded-lg" />
+          ) : profile ? (
+            <div className="flex items-center gap-3">
+              <div className="w-9 h-9 rounded-full bg-white/5 border border-white/10 flex items-center justify-center shrink-0">
+                <Shield size={16} className="text-brand-light" />
+              </div>
+              <div className="flex-1 min-w-0">
+                <p className="text-sm font-medium text-white truncate">
+                  {profile.full_name}
+                </p>
+                <div className="flex items-center gap-1.5">
+                  <Badge
+                    variant="outline"
+                    className={`text-[10px] px-1.5 py-0 h-4 ${
+                      profile.role === "Admin"
+                        ? "border-brand/30 text-brand bg-brand/5"
+                        : "border-medical-blue/30 text-medical-blue bg-medical-blue/5"
+                    }`}
+                  >
+                    {profile.role}
                   </Badge>
-                <span className="text-[10px] text-white/40">
-                  {staffId}
-                </span>
+                  <span className="text-[10px] text-white/40 truncate">
+                    {profile.profile_id}
+                  </span>
+                </div>
               </div>
             </div>
-          </div>
+          ) : (
+            <div className="text-xs text-white/50 text-center py-2">Profile Error</div>
+          )}
           <Button
             variant="outline"
             size="sm"
+            onClick={handleSignOut}
             className="w-full bg-white/5 border-white/10 text-white hover:bg-red-500/10 hover:text-red-400 hover:border-red-500/30"
           >
             <LogOut size={14} className="mr-2" />
