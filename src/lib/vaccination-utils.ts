@@ -49,27 +49,27 @@ export function getStatusColor(status: VaccinationStatus): {
   switch (status) {
     case "Valid":
       return {
-        bg: "bg-brand-50",
+        bg: "bg-brand/10",
         text: "text-brand",
         border: "border-brand/20",
       };
     case "Upcoming Renewal":
       return {
-        bg: "bg-blue-50",
+        bg: "bg-medical-blue/10",
         text: "text-medical-blue",
         border: "border-medical-blue/20",
       };
     case "Overdue":
       return {
-        bg: "bg-red-50",
+        bg: "bg-destructive/10",
         text: "text-destructive",
         border: "border-destructive/20",
       };
     case "No Record":
       return {
-        bg: "bg-muted",
-        text: "text-muted-foreground",
-        border: "border-muted-foreground/20",
+        bg: "bg-white/10",
+        text: "text-white/50",
+        border: "border-white/20",
       };
   }
 }

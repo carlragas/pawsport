@@ -12,27 +12,27 @@ interface HeaderProps {
 
 export function Header({ title, description }: HeaderProps) {
   return (
-    <header className="sticky top-0 z-20 bg-white/80 backdrop-blur-md border-b border-border">
+    <header className="sticky top-0 z-20 bg-[#0a1f10]/80 backdrop-blur-xl border-b border-white/5">
       <div className="flex items-center justify-between px-6 py-4">
         <div className="pl-12 lg:pl-0">
-          <h1 className="text-xl font-bold text-dark-olive">{title}</h1>
+          <h1 className="text-xl font-bold text-white/90">{title}</h1>
           {description && (
-            <p className="text-sm text-muted-foreground mt-0.5">{description}</p>
+            <p className="text-sm text-white/50 mt-0.5">{description}</p>
           )}
         </div>
         <div className="flex items-center gap-3">
           <div className="hidden md:flex relative">
             <Search
               size={16}
-              className="absolute left-3 top-1/2 -translate-y-1/2 text-muted-foreground"
+              className="absolute left-3 top-1/2 -translate-y-1/2 text-white/40"
             />
             <Input
               placeholder="Search..."
-              className="pl-9 w-64 h-9 bg-muted/50 border-transparent focus:border-brand"
+              className="pl-9 w-64 h-9 bg-white/5 border border-white/10 focus:border-brand text-white placeholder:text-white/30"
             />
           </div>
-          <Button variant="ghost" size="icon" className="relative">
-            <Bell size={18} className="text-dark-olive" />
+          <Button variant="ghost" size="icon" className="relative hover:bg-white/5">
+            <Bell size={18} className="text-white/70" />
             <Badge className="absolute -top-1 -right-1 h-4 w-4 p-0 flex items-center justify-center text-[10px] bg-destructive text-white border-0">
               3
             </Badge>

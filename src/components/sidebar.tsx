@@ -11,6 +11,8 @@ import {
   Menu,
   X,
   Shield,
+  User,
+  Users,
 } from "lucide-react";
 import { useState } from "react";
 import { Button } from "@/components/ui/button";
@@ -22,6 +24,7 @@ const navItems = [
   { label: "Households", href: "/households", icon: Home },
   { label: "Pets", href: "/pets", icon: PawPrint },
   { label: "Vaccinations", href: "/vaccinations", icon: Syringe },
+  { label: "Profile", href: "/profile", icon: User },
 ];
 
 interface SidebarProps {
@@ -57,7 +60,7 @@ export function Sidebar({ userRole = "Admin", userName = "Staff User", staffId =
       <aside
         className={`
           fixed top-0 left-0 z-40 h-full w-64
-          bg-white border-r border-border
+          bg-[#0a1f10]/80 backdrop-blur-xl border-r border-white/5
           flex flex-col
           transition-transform duration-300 ease-in-out
           lg:translate-x-0
@@ -67,22 +70,22 @@ export function Sidebar({ userRole = "Admin", userName = "Staff User", staffId =
         {/* Logo / Branding */}
         <div className="p-6 pb-4">
           <div className="flex items-center gap-3">
-            <div className="w-10 h-10 rounded-xl flex items-center justify-center shadow-md overflow-hidden bg-white">
-              <img src="/pawsport_logo.png" alt="PAWSPORT Logo" className="w-full h-full object-cover" />
+            <div className="w-10 h-10 rounded-xl flex items-center justify-center overflow-hidden">
+              <img src="/pawsport_logo.png" alt="PAWSPORT Logo" className="w-[115%] h-[115%] max-w-none object-cover" />
             </div>
             <div>
-              <h1 className="text-lg font-bold text-dark-olive tracking-tight">
+              <h1 className="text-lg font-bold text-white tracking-wide">
                 PAWSPORT
               </h1>
-              <p className="text-[11px] text-muted-foreground leading-tight">
+              <p className="text-[11px] text-white/50 leading-tight">
                 Carmona Pet Care
               </p>
             </div>
           </div>
         </div>
-
+ 
         <Separator className="mx-4" />
-
+ 
         {/* Navigation Links */}
         <nav className="flex-1 px-3 py-4 space-y-1">
           {navItems.map((item) => {
@@ -98,8 +101,8 @@ export function Sidebar({ userRole = "Admin", userName = "Staff User", staffId =
                   transition-all duration-200
                   ${
                     isActive
-                      ? "bg-brand text-white shadow-sm"
-                      : "text-dark-olive hover:bg-brand-50 hover:text-brand"
+                      ? "bg-brand text-white shadow-sm shadow-brand/20 font-semibold"
+                      : "text-white/70 hover:bg-white/5 hover:text-white"
                   }
                 `}
               >
@@ -108,18 +111,37 @@ export function Sidebar({ userRole = "Admin", userName = "Staff User", staffId =
               </Link>
             );
           })}
+          
+          {userRole === "Admin" && (
+            <Link
+              href="/users"
+              onClick={() => setMobileOpen(false)}
+              className={`
+                flex items-center gap-3 px-3 py-2.5 rounded-lg text-sm font-medium
+                transition-all duration-200
+                ${
+                  pathname === "/users" || pathname.startsWith("/users/")
+                    ? "bg-brand text-white shadow-sm shadow-brand/20 font-semibold"
+                    : "text-white/70 hover:bg-white/5 hover:text-white"
+                }
+              `}
+            >
+              <Users size={18} />
+              Users
+            </Link>
+          )}
         </nav>
-
+ 
         <Separator className="mx-4" />
-
+ 
         {/* User Info */}
         <div className="p-4 space-y-3">
           <div className="flex items-center gap-3">
-            <div className="w-9 h-9 rounded-full bg-brand-50 flex items-center justify-center">
-              <Shield size={16} className="text-brand" />
+            <div className="w-9 h-9 rounded-full bg-white/5 border border-white/10 flex items-center justify-center">
+              <Shield size={16} className="text-brand-light" />
             </div>
             <div className="flex-1 min-w-0">
-              <p className="text-sm font-medium text-dark-olive truncate">
+              <p className="text-sm font-medium text-white truncate">
                 {userName}
               </p>
               <div className="flex items-center gap-1.5">
@@ -127,13 +149,13 @@ export function Sidebar({ userRole = "Admin", userName = "Staff User", staffId =
                   variant="outline"
                   className={`text-[10px] px-1.5 py-0 h-4 ${
                     userRole === "Admin"
-                      ? "border-brand text-brand"
-                      : "border-medical-blue text-medical-blue"
+                      ? "border-brand/30 text-brand bg-brand/5"
+                      : "border-medical-blue/30 text-medical-blue bg-medical-blue/5"
                   }`}
                 >
                   {userRole}
-                </Badge>
-                <span className="text-[10px] text-muted-foreground">
+                  </Badge>
+                <span className="text-[10px] text-white/40">
                   {staffId}
                 </span>
               </div>
@@ -142,7 +164,7 @@ export function Sidebar({ userRole = "Admin", userName = "Staff User", staffId =
           <Button
             variant="outline"
             size="sm"
-            className="w-full text-muted-foreground hover:text-destructive hover:border-destructive/50"
+            className="w-full bg-white/5 border-white/10 text-white hover:bg-red-500/10 hover:text-red-400 hover:border-red-500/30"
           >
             <LogOut size={14} className="mr-2" />
             Sign Out

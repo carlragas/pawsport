@@ -39,7 +39,7 @@ const stats = [
     change: "+5 this month",
     icon: Home,
     color: "text-brand",
-    bg: "bg-brand-50",
+    bg: "bg-brand/10",
   },
   {
     label: "Total Pets",
@@ -47,23 +47,23 @@ const stats = [
     change: "+12 this month",
     icon: PawPrint,
     color: "text-medical-blue",
-    bg: "bg-blue-50",
+    bg: "bg-medical-blue/10",
   },
   {
     label: "Dogs Registered",
     value: "231",
     change: "66.6%",
     icon: Dog,
-    color: "text-amber-600",
-    bg: "bg-amber-50",
+    color: "text-amber-600 dark:text-amber-400",
+    bg: "bg-amber-500/10",
   },
   {
     label: "Cats Registered",
     value: "116",
     change: "33.4%",
     icon: Cat,
-    color: "text-purple-600",
-    bg: "bg-purple-50",
+    color: "text-purple-600 dark:text-purple-400",
+    bg: "bg-purple-500/10",
   },
 ];
 
@@ -73,21 +73,21 @@ const vaccinationSummary = [
     count: 289,
     icon: CheckCircle,
     color: "text-brand",
-    bg: "bg-brand-50",
+    bg: "bg-brand/10",
   },
   {
     label: "Upcoming Renewal",
     count: 34,
     icon: Clock,
     color: "text-medical-blue",
-    bg: "bg-blue-50",
+    bg: "bg-medical-blue/10",
   },
   {
     label: "Overdue",
     count: 24,
     icon: AlertTriangle,
     color: "text-destructive",
-    bg: "bg-red-50",
+    bg: "bg-destructive/10",
   },
 ];
 
@@ -162,7 +162,7 @@ export default function DashboardPage() {
             return (
               <Card
                 key={stat.label}
-                className="border border-border/60 shadow-sm hover:shadow-md transition-shadow duration-200"
+                className="bg-white/[0.03] border border-white/[0.06] hover:border-white/[0.12] hover:bg-white/[0.05] transition-all duration-300 backdrop-blur-sm"
               >
                 <CardContent className="p-5">
                   <div className="flex items-start justify-between">
@@ -170,7 +170,7 @@ export default function DashboardPage() {
                       <p className="text-sm text-muted-foreground font-medium">
                         {stat.label}
                       </p>
-                      <p className="text-3xl font-bold text-dark-olive">
+                      <p className="text-3xl font-bold text-white">
                         {stat.value}
                       </p>
                       <p className="text-xs text-muted-foreground flex items-center gap-1">
@@ -194,7 +194,7 @@ export default function DashboardPage() {
         <div className="grid grid-cols-1 xl:grid-cols-3 gap-6">
           {/* Vaccination Status Cards */}
           <div className="space-y-4">
-            <h2 className="text-base font-semibold text-dark-olive flex items-center gap-2">
+            <h2 className="text-base font-semibold text-white/90 flex items-center gap-2">
               <Syringe size={18} className="text-brand" />
               Vaccination Status
             </h2>
@@ -203,7 +203,7 @@ export default function DashboardPage() {
               return (
                 <Card
                   key={item.label}
-                  className="border border-border/60 shadow-sm hover:shadow-md transition-all duration-200 cursor-pointer group"
+                  className="bg-white/[0.03] border border-white/[0.06] hover:border-white/[0.12] hover:bg-white/[0.05] transition-all duration-300 backdrop-blur-sm cursor-pointer group"
                 >
                   <CardContent className="p-4 flex items-center justify-between">
                     <div className="flex items-center gap-3">
@@ -213,10 +213,10 @@ export default function DashboardPage() {
                         <Icon size={18} className={item.color} />
                       </div>
                       <div>
-                        <p className="text-sm font-medium text-dark-olive">
+                        <p className="text-sm font-medium text-white/90">
                           {item.label}
                         </p>
-                        <p className="text-2xl font-bold text-dark-olive">
+                        <p className="text-2xl font-bold text-white">
                           {item.count}
                         </p>
                       </div>
@@ -233,27 +233,27 @@ export default function DashboardPage() {
 
           {/* Recent Vaccination Records Table */}
           <div className="xl:col-span-2">
-            <h2 className="text-base font-semibold text-dark-olive mb-4 flex items-center gap-2">
+            <h2 className="text-base font-semibold text-white/90 mb-4 flex items-center gap-2">
               <Clock size={18} className="text-medical-blue" />
               Recent Vaccination Records
             </h2>
-            <Card className="border border-border/60 shadow-sm overflow-hidden">
+            <Card className="bg-white/[0.03] border border-white/[0.06] backdrop-blur-sm overflow-hidden">
               <Table>
                 <TableHeader>
-                  <TableRow className="bg-muted/50 hover:bg-muted/50">
-                    <TableHead className="text-dark-olive font-semibold text-xs uppercase tracking-wider">
+                  <TableRow className="border-white/10 hover:bg-white/5">
+                    <TableHead className="text-white/70 font-semibold text-xs uppercase tracking-wider">
                       Pet
                     </TableHead>
-                    <TableHead className="text-dark-olive font-semibold text-xs uppercase tracking-wider">
+                    <TableHead className="text-white/70 font-semibold text-xs uppercase tracking-wider">
                       Owner
                     </TableHead>
-                    <TableHead className="text-dark-olive font-semibold text-xs uppercase tracking-wider">
+                    <TableHead className="text-white/70 font-semibold text-xs uppercase tracking-wider">
                       Vaccine
                     </TableHead>
-                    <TableHead className="text-dark-olive font-semibold text-xs uppercase tracking-wider">
+                    <TableHead className="text-white/70 font-semibold text-xs uppercase tracking-wider">
                       Expiry
                     </TableHead>
-                    <TableHead className="text-dark-olive font-semibold text-xs uppercase tracking-wider">
+                    <TableHead className="text-white/70 font-semibold text-xs uppercase tracking-wider">
                       Status
                     </TableHead>
                   </TableRow>
@@ -265,15 +265,15 @@ export default function DashboardPage() {
                     return (
                       <TableRow
                         key={i}
-                        className="hover:bg-brand-50/30 transition-colors"
+                        className="border-white/5 hover:bg-white/5 transition-colors"
                       >
                         <TableCell>
                           <div className="flex items-center gap-2">
                             <div
-                              className={`w-7 h-7 rounded-full flex items-center justify-center ${
+                              className={`w-7 h-7 rounded-full flex items-center justify-center border ${
                                 record.species === "Dog"
-                                  ? "bg-amber-50 text-amber-600"
-                                  : "bg-purple-50 text-purple-600"
+                                  ? "bg-amber-500/10 text-amber-600 dark:text-amber-400 border-amber-500/20"
+                                  : "bg-purple-500/10 text-purple-600 dark:text-purple-400 border-purple-500/20"
                               }`}
                             >
                               {record.species === "Dog" ? (
@@ -283,24 +283,24 @@ export default function DashboardPage() {
                               )}
                             </div>
                             <div>
-                              <p className="text-sm font-medium text-dark-olive">
+                              <p className="text-sm font-medium text-white/90">
                                 {record.petName}
                               </p>
-                              <p className="text-[11px] text-muted-foreground">
+                              <p className="text-[11px] text-white/50">
                                 {record.species}
                               </p>
                             </div>
                           </div>
                         </TableCell>
-                        <TableCell className="text-sm text-dark-olive">
+                        <TableCell className="text-sm text-white/80">
                           {record.owner}
                         </TableCell>
-                        <TableCell className="text-sm text-dark-olive">
+                        <TableCell className="text-sm text-white/80">
                           {record.vaccine}
                         </TableCell>
                         <TableCell>
                           <div>
-                            <p className="text-sm text-dark-olive">
+                            <p className="text-sm text-white/80">
                               {formatDate(record.expirationDate)}
                             </p>
                             <p

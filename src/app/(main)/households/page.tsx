@@ -1,6 +1,6 @@
 "use client";
 
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import Link from "next/link";
 import { Header } from "@/components/header";
 import { Card, CardContent } from "@/components/ui/card";
@@ -21,7 +21,6 @@ import {
   DialogContent,
   DialogHeader,
   DialogTitle,
-  DialogTrigger,
 } from "@/components/ui/dialog";
 import {
   Select,
@@ -39,66 +38,10 @@ import {
   Eye,
   Edit,
   Trash2,
+  Loader2,
 } from "lucide-react";
 import type { Household } from "@/types/database";
-
-// Demo data
-const demoHouseholds: (Household & { petCount: number })[] = [
-  {
-    id: "1",
-    head_of_family: "Juan Garcia",
-    address_purok: "Purok 1 - Sampaguita",
-    contact_number: "09171234567",
-    registered_by: "CPE-F001",
-    created_at: "2026-05-01T08:00:00Z",
-    petCount: 3,
-  },
-  {
-    id: "2",
-    head_of_family: "Maria Santos",
-    address_purok: "Purok 2 - Rosal",
-    contact_number: "09181234567",
-    registered_by: "CPE-F002",
-    created_at: "2026-05-05T10:00:00Z",
-    petCount: 2,
-  },
-  {
-    id: "3",
-    head_of_family: "Pedro Reyes",
-    address_purok: "Purok 3 - Dahlia",
-    contact_number: "09191234567",
-    registered_by: "CPE-A001",
-    created_at: "2026-05-10T14:00:00Z",
-    petCount: 4,
-  },
-  {
-    id: "4",
-    head_of_family: "Ana Cruz",
-    address_purok: "Purok 1 - Sampaguita",
-    contact_number: "09201234567",
-    registered_by: "CPE-F001",
-    created_at: "2026-05-15T09:00:00Z",
-    petCount: 1,
-  },
-  {
-    id: "5",
-    head_of_family: "Ricardo Mendoza",
-    address_purok: "Purok 4 - Ilang-Ilang",
-    contact_number: "09211234567",
-    registered_by: "CPE-F003",
-    created_at: "2026-05-20T11:00:00Z",
-    petCount: 5,
-  },
-  {
-    id: "6",
-    head_of_family: "Elena Torres",
-    address_purok: "Purok 2 - Rosal",
-    contact_number: "09221234567",
-    registered_by: "CPE-A001",
-    created_at: "2026-06-01T07:30:00Z",
-    petCount: 2,
-  },
-];
+import { supabase } from "@/lib/supabase";
 
 const purokOptions = [
   "All Puroks",
@@ -109,11 +52,88 @@ const purokOptions = [
 ];
 
 export default function HouseholdsPage() {
+  const [households, setHouseholds] = useState<(Household & { petCount: number })[]>([]);
+  const [loading, setLoading] = useState(true);
   const [search, setSearch] = useState("");
   const [purokFilter, setPurokFilter] = useState("All Puroks");
+  
   const [dialogOpen, setDialogOpen] = useState(false);
+  const [submitting, setSubmitting] = useState(false);
+  const [formData, setFormData] = useState({
+    head_of_family: "",
+    address_purok: "",
+    contact_number: "",
+  });
 
-  const filtered = demoHouseholds.filter((h) => {
+  const fetchHouseholds = async () => {
+    setLoading(true);
+    try {
+      const { data, error } = await supabase
+        .from("households")
+        .select(`
+          *,
+          pets (count)
+        `)
+        .order("created_at", { ascending: false });
+
+      if (error) throw error;
+
+      const formatted = (data || []).map((h: any) => ({
+        ...h,
+        address_purok: h.address, // Mapping schema address to UI field
+        petCount: h.pets?.[0]?.count || 0,
+      }));
+
+      setHouseholds(formatted);
+    } catch (err) {
+      console.error("Error fetching households:", err);
+    } finally {
+      setLoading(false);
+    }
+  };
+
+  useEffect(() => {
+    fetchHouseholds();
+  }, []);
+
+  const handleRegister = async (e: React.FormEvent) => {
+    e.preventDefault();
+    setSubmitting(true);
+    try {
+      const { data: userData } = await supabase.auth.getUser();
+      let profileId = null;
+      if (userData?.user?.id) {
+        const { data: profile } = await supabase
+          .from("profiles")
+          .select("profile_id")
+          .eq("id", userData.user.id)
+          .single();
+        if (profile) profileId = profile.profile_id;
+      }
+
+      const id = "CAR-H" + Math.floor(1000 + Math.random() * 9000);
+
+      const { error } = await supabase.from("households").insert({
+        id,
+        head_of_family: formData.head_of_family,
+        address: formData.address_purok,
+        contact_number: formData.contact_number,
+        registered_by: profileId,
+      });
+
+      if (error) throw error;
+
+      setDialogOpen(false);
+      setFormData({ head_of_family: "", address_purok: "", contact_number: "" });
+      fetchHouseholds();
+    } catch (err) {
+      console.error("Error creating household:", err);
+    } finally {
+      setSubmitting(false);
+    }
+  };
+
+  const filtered = households.filter((h) => {
     const matchesSearch =
       h.head_of_family.toLowerCase().includes(search.toLowerCase()) ||
       h.contact_number?.includes(search);
@@ -141,11 +161,11 @@ export default function HouseholdsPage() {
                 placeholder="Search by name or contact..."
                 value={search}
                 onChange={(e) => setSearch(e.target.value)}
-                className="pl-9 h-10 bg-white border-muted-green/40"
+                className="pl-9 h-10 bg-white/5 border border-white/10 text-white placeholder:text-white/30"
               />
             </div>
             <Select value={purokFilter} onValueChange={(val) => setPurokFilter(val || "")}>
-              <SelectTrigger className="w-full sm:w-56 h-10 bg-white border-muted-green/40">
+              <SelectTrigger className="w-full sm:w-56 h-10 bg-white/5 border-white/10 text-white">
                 <SelectValue />
               </SelectTrigger>
               <SelectContent>
@@ -168,29 +188,32 @@ export default function HouseholdsPage() {
           <Dialog open={dialogOpen} onOpenChange={setDialogOpen}>
             <DialogContent className="sm:max-w-md">
               <DialogHeader>
-                <DialogTitle className="text-dark-olive">
+                <DialogTitle className="text-white/90">
                   Register New Household
                 </DialogTitle>
               </DialogHeader>
               <form
-                onSubmit={(e) => {
-                  e.preventDefault();
-                  setDialogOpen(false);
-                }}
+                onSubmit={handleRegister}
                 className="space-y-4 mt-2"
               >
                 <div className="space-y-2">
-                  <Label className="text-dark-olive">Head of Family</Label>
+                  <Label className="text-white/90">Head of Family</Label>
                   <Input
                     placeholder="Full name"
-                    className="border-muted-green/40"
+                    className="border-white/10 bg-white/5 text-white"
+                    value={formData.head_of_family}
+                    onChange={(e) => setFormData({ ...formData, head_of_family: e.target.value })}
                     required
                   />
                 </div>
                 <div className="space-y-2">
-                  <Label className="text-dark-olive">Purok / Zone</Label>
-                  <Select>
-                    <SelectTrigger className="border-muted-green/40">
+                  <Label className="text-white/90">Purok / Zone</Label>
+                  <Select
+                    value={formData.address_purok}
+                    onValueChange={(val) => setFormData({ ...formData, address_purok: val })}
+                    required
+                  >
+                    <SelectTrigger className="border-white/10 bg-white/5 text-white">
                       <SelectValue placeholder="Select purok" />
                     </SelectTrigger>
                     <SelectContent>
@@ -203,10 +226,12 @@ export default function HouseholdsPage() {
                   </Select>
                 </div>
                 <div className="space-y-2">
-                  <Label className="text-dark-olive">Contact Number</Label>
+                  <Label className="text-white/90">Contact Number</Label>
                   <Input
                     placeholder="09XX-XXX-XXXX"
-                    className="border-muted-green/40"
+                    className="border-white/10 bg-white/5 text-white"
+                    value={formData.contact_number}
+                    onChange={(e) => setFormData({ ...formData, contact_number: e.target.value })}
                   />
                 </div>
                 <div className="flex justify-end gap-3 pt-2">
@@ -220,7 +245,9 @@ export default function HouseholdsPage() {
                   <Button
                     type="submit"
                     className="bg-brand hover:bg-brand-light text-white"
+                    disabled={submitting}
                   >
+                    {submitting ? <Loader2 size={16} className="animate-spin mr-2" /> : null}
                     Register
                   </Button>
                 </div>
@@ -230,112 +257,127 @@ export default function HouseholdsPage() {
         </div>
 
         {/* Count */}
-        <p className="text-sm text-muted-foreground">
+        <p className="text-sm text-white/50">
           Showing{" "}
-          <span className="font-semibold text-dark-olive">
+          <span className="font-semibold text-white/90">
             {filtered.length}
           </span>{" "}
           household{filtered.length !== 1 ? "s" : ""}
         </p>
 
         {/* Table */}
-        <Card className="border border-border/60 shadow-sm overflow-hidden">
+        <Card className="bg-white/[0.03] border border-white/[0.06] backdrop-blur-sm overflow-hidden">
           <Table>
             <TableHeader>
-              <TableRow className="bg-muted/50 hover:bg-muted/50">
-                <TableHead className="text-dark-olive font-semibold text-xs uppercase tracking-wider">
+              <TableRow className="border-white/10 hover:bg-white/5">
+                <TableHead className="text-white/70 font-semibold text-xs uppercase tracking-wider">
                   Head of Family
                 </TableHead>
-                <TableHead className="text-dark-olive font-semibold text-xs uppercase tracking-wider">
+                <TableHead className="text-white/70 font-semibold text-xs uppercase tracking-wider">
                   Purok / Zone
                 </TableHead>
-                <TableHead className="text-dark-olive font-semibold text-xs uppercase tracking-wider">
+                <TableHead className="text-white/70 font-semibold text-xs uppercase tracking-wider">
                   Contact
                 </TableHead>
-                <TableHead className="text-dark-olive font-semibold text-xs uppercase tracking-wider">
+                <TableHead className="text-white/70 font-semibold text-xs uppercase tracking-wider">
                   Pets
                 </TableHead>
-                <TableHead className="text-dark-olive font-semibold text-xs uppercase tracking-wider">
+                <TableHead className="text-white/70 font-semibold text-xs uppercase tracking-wider">
                   Registered By
                 </TableHead>
-                <TableHead className="text-dark-olive font-semibold text-xs uppercase tracking-wider text-right">
+                <TableHead className="text-white/70 font-semibold text-xs uppercase tracking-wider text-right">
                   Actions
                 </TableHead>
               </TableRow>
             </TableHeader>
             <TableBody>
-              {filtered.map((h) => (
-                <TableRow
-                  key={h.id}
-                  className="hover:bg-brand-50/30 transition-colors"
-                >
-                  <TableCell>
-                    <p className="text-sm font-medium text-dark-olive">
-                      {h.head_of_family}
-                    </p>
+              {loading ? (
+                <TableRow>
+                  <TableCell colSpan={6} className="text-center py-10">
+                    <Loader2 size={24} className="animate-spin text-brand mx-auto mb-2" />
+                    <p className="text-white/50">Loading households...</p>
                   </TableCell>
-                  <TableCell>
-                    <div className="flex items-center gap-1.5 text-sm text-dark-olive">
-                      <MapPin size={13} className="text-muted-foreground" />
-                      {h.address_purok}
-                    </div>
+                </TableRow>
+              ) : filtered.length === 0 ? (
+                <TableRow>
+                  <TableCell colSpan={6} className="text-center py-10 text-white/50">
+                    No households found. Register one above to get started.
                   </TableCell>
-                  <TableCell>
-                    <div className="flex items-center gap-1.5 text-sm text-dark-olive">
-                      <Phone size={13} className="text-muted-foreground" />
-                      {h.contact_number || "—"}
-                    </div>
-                  </TableCell>
-                  <TableCell>
-                    <Badge
-                      variant="outline"
-                      className="bg-brand-50 text-brand border-brand/20 font-medium"
-                    >
-                      <PawPrint size={12} className="mr-1" />
-                      {h.petCount}
-                    </Badge>
-                  </TableCell>
-                  <TableCell>
-                    <Badge
-                      variant="outline"
-                      className={`text-xs ${
-                        h.registered_by?.startsWith("CPE-A")
-                          ? "border-brand text-brand"
-                          : "border-medical-blue text-medical-blue"
-                      }`}
-                    >
-                      {h.registered_by}
-                    </Badge>
-                  </TableCell>
-                  <TableCell className="text-right">
-                    <div className="flex items-center justify-end gap-1">
-                      <Link href={`/households/${h.id}`}>
+                </TableRow>
+              ) : (
+                filtered.map((h) => (
+                  <TableRow
+                    key={h.id}
+                    className="border-white/5 hover:bg-white/5 transition-colors"
+                  >
+                    <TableCell>
+                      <p className="text-sm font-medium text-white/90">
+                        {h.head_of_family}
+                      </p>
+                    </TableCell>
+                    <TableCell>
+                      <div className="flex items-center gap-1.5 text-sm text-white/80">
+                        <MapPin size={13} className="text-white/40" />
+                        {h.address_purok}
+                      </div>
+                    </TableCell>
+                    <TableCell>
+                      <div className="flex items-center gap-1.5 text-sm text-white/80">
+                        <Phone size={13} className="text-white/40" />
+                        {h.contact_number || "—"}
+                      </div>
+                    </TableCell>
+                    <TableCell>
+                      <Badge
+                        variant="outline"
+                        className="bg-brand/10 text-brand border-brand/20 font-medium"
+                      >
+                        <PawPrint size={12} className="mr-1" />
+                        {h.petCount}
+                      </Badge>
+                    </TableCell>
+                    <TableCell>
+                      <Badge
+                        variant="outline"
+                        className={`text-xs ${
+                          h.registered_by?.startsWith("PWS-A")
+                            ? "border-brand/30 text-brand bg-brand/5"
+                            : "border-medical-blue/30 text-medical-blue bg-medical-blue/5"
+                        }`}
+                      >
+                        {h.registered_by || "Unknown"}
+                      </Badge>
+                    </TableCell>
+                    <TableCell className="text-right">
+                      <div className="flex items-center justify-end gap-1">
+                        <Link href={`/households/${h.id}`}>
+                          <Button
+                            variant="ghost"
+                            size="icon"
+                            className="h-8 w-8 text-white/50 hover:text-brand"
+                          >
+                            <Eye size={15} />
+                          </Button>
+                        </Link>
                         <Button
                           variant="ghost"
                           size="icon"
-                          className="h-8 w-8 text-muted-foreground hover:text-brand"
+                          className="h-8 w-8 text-white/50 hover:text-medical-blue"
                         >
-                          <Eye size={15} />
+                          <Edit size={15} />
                         </Button>
-                      </Link>
-                      <Button
-                        variant="ghost"
-                        size="icon"
-                        className="h-8 w-8 text-muted-foreground hover:text-medical-blue"
-                      >
-                        <Edit size={15} />
-                      </Button>
-                      <Button
-                        variant="ghost"
-                        size="icon"
-                        className="h-8 w-8 text-muted-foreground hover:text-destructive"
-                      >
-                        <Trash2 size={15} />
-                      </Button>
-                    </div>
-                  </TableCell>
-                </TableRow>
-              ))}
+                        <Button
+                          variant="ghost"
+                          size="icon"
+                          className="h-8 w-8 text-white/50 hover:text-destructive"
+                        >
+                          <Trash2 size={15} />
+                        </Button>
+                      </div>
+                    </TableCell>
+                  </TableRow>
+                ))
+              )}
             </TableBody>
           </Table>
         </Card>

@@ -38,7 +38,7 @@ const demoVaccines = [
     vaccine_type: "Anti-Rabies",
     date_administered: "2026-05-15",
     expiration_date: "2027-05-15",
-    administered_by: "CPE-F001",
+    administered_by: "CAR-F001",
   },
   {
     id: "v2",
@@ -47,7 +47,7 @@ const demoVaccines = [
     vaccine_type: "Anti-Rabies",
     date_administered: "2026-04-01",
     expiration_date: "2026-06-20", // Expiring soon
-    administered_by: "Dr. Reyes (CPE-A001)",
+    administered_by: "Dr. Reyes (PWS-A001)",
   },
   {
     id: "v3",
@@ -56,7 +56,7 @@ const demoVaccines = [
     vaccine_type: "Anti-Rabies",
     date_administered: "2025-12-10",
     expiration_date: "2026-06-10", // Overdue
-    administered_by: "CPE-F002",
+    administered_by: "CAR-F002",
   },
   {
     id: "v4",
@@ -65,7 +65,7 @@ const demoVaccines = [
     vaccine_type: "Anti-Rabies",
     date_administered: "2025-10-05",
     expiration_date: "2026-04-05", // Overdue
-    administered_by: "CPE-F001",
+    administered_by: "CAR-F001",
   },
   {
     id: "v5",
@@ -74,7 +74,7 @@ const demoVaccines = [
     vaccine_type: "Anti-Rabies",
     date_administered: "2026-03-20",
     expiration_date: "2026-09-20",
-    administered_by: "CPE-F003",
+    administered_by: "CAR-F003",
   },
 ];
 
@@ -111,11 +111,11 @@ export default function VaccinationsPage() {
                 placeholder="Search pets or owners..."
                 value={search}
                 onChange={(e) => setSearch(e.target.value)}
-                className="pl-9 h-10 bg-white border-muted-green/40"
+                className="pl-9 h-10 bg-white/5 border border-white/10 text-white placeholder:text-white/30"
               />
             </div>
             <Select value={statusFilter} onValueChange={(val) => setStatusFilter(val || "")}>
-              <SelectTrigger className="w-full sm:w-48 h-10 bg-white border-muted-green/40">
+              <SelectTrigger className="w-full sm:w-48 h-10 bg-white/5 border-white/10 text-white">
                 <SelectValue placeholder="Filter by Status" />
               </SelectTrigger>
               <SelectContent>
@@ -133,23 +133,23 @@ export default function VaccinationsPage() {
           </Button>
         </div>
 
-        <Card className="border border-border/60 shadow-sm overflow-hidden">
+        <Card className="bg-white/[0.03] border border-white/[0.06] backdrop-blur-sm overflow-hidden">
           <Table>
             <TableHeader>
-              <TableRow className="bg-muted/50 hover:bg-muted/50">
-                <TableHead className="text-dark-olive font-semibold text-xs uppercase tracking-wider">
+              <TableRow className="border-white/10 hover:bg-white/5">
+                <TableHead className="text-white/70 font-semibold text-xs uppercase tracking-wider">
                   Pet & Owner
                 </TableHead>
-                <TableHead className="text-dark-olive font-semibold text-xs uppercase tracking-wider">
+                <TableHead className="text-white/70 font-semibold text-xs uppercase tracking-wider">
                   Vaccine Details
                 </TableHead>
-                <TableHead className="text-dark-olive font-semibold text-xs uppercase tracking-wider">
+                <TableHead className="text-white/70 font-semibold text-xs uppercase tracking-wider">
                   Administered
                 </TableHead>
-                <TableHead className="text-dark-olive font-semibold text-xs uppercase tracking-wider">
+                <TableHead className="text-white/70 font-semibold text-xs uppercase tracking-wider">
                   Status & Expiry
                 </TableHead>
-                <TableHead className="text-dark-olive font-semibold text-xs uppercase tracking-wider text-right">
+                <TableHead className="text-white/70 font-semibold text-xs uppercase tracking-wider text-right">
                   Actions
                 </TableHead>
               </TableRow>
@@ -161,22 +161,22 @@ export default function VaccinationsPage() {
                 const colors = getStatusColor(status);
 
                 return (
-                  <TableRow key={record.id} className="hover:bg-brand-50/30 transition-colors">
+                  <TableRow key={record.id} className="border-white/5 hover:bg-white/5 transition-colors">
                     <TableCell>
-                      <p className="text-sm font-medium text-dark-olive">{record.petName}</p>
-                      <p className="text-[11px] text-muted-foreground">{record.householdName}</p>
+                      <p className="text-sm font-medium text-white/90">{record.petName}</p>
+                      <p className="text-[11px] text-white/50">{record.householdName}</p>
                     </TableCell>
                     <TableCell>
-                      <p className="text-sm text-dark-olive flex items-center gap-1.5">
-                        <Syringe size={13} className="text-muted-foreground" />
+                      <p className="text-sm text-white/80 flex items-center gap-1.5">
+                        <Syringe size={13} className="text-white/40" />
                         {record.vaccine_type}
                       </p>
-                      <p className="text-[11px] text-muted-foreground mt-0.5">
+                      <p className="text-[11px] text-white/50 mt-0.5">
                         By {record.administered_by}
                       </p>
                     </TableCell>
                     <TableCell>
-                      <p className="text-sm text-dark-olive">{formatDate(record.date_administered)}</p>
+                      <p className="text-sm text-white/80">{formatDate(record.date_administered)}</p>
                     </TableCell>
                     <TableCell>
                       <div className="space-y-1.5">
@@ -189,7 +189,7 @@ export default function VaccinationsPage() {
                         <p className={`text-[11px] flex items-center gap-1 font-medium ${
                           status === "Overdue" ? "text-destructive" :
                           status === "Upcoming Renewal" ? "text-medical-blue" :
-                          "text-muted-foreground"
+                          "text-white/50"
                         }`}>
                           <Clock size={11} />
                           {daysLeft < 0
@@ -199,7 +199,7 @@ export default function VaccinationsPage() {
                       </div>
                     </TableCell>
                     <TableCell className="text-right">
-                      <Button variant="ghost" size="icon" className="text-muted-foreground hover:text-brand">
+                      <Button variant="ghost" size="icon" className="text-white/50 hover:text-brand hover:bg-brand/10">
                         <FileText size={16} />
                       </Button>
                     </TableCell>

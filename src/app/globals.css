@@ -11,18 +11,18 @@
   --font-mono: var(--font-geist-mono);
   --font-heading: var(--font-sans);
 
-  /* PAWSPORT Brand Colors */
-  --color-brand: #11913C;
-  --color-brand-light: #15a845;
-  --color-brand-dark: #0d7030;
-  --color-brand-50: #edfff3;
-  --color-brand-100: #d5ffe4;
-  --color-brand-200: #adffc9;
-  --color-brand-900: #0a5c28;
-  --color-dark-olive: #3D4A3E;
-  --color-muted-green: #A0AFA0;
-  --color-medical-blue: #0092D4;
-  --color-medical-blue-light: #33a8dd;
+  /* PAWSPORT Brand Colors - Dynamically Adaptive */
+  --color-brand: var(--brand-color);
+  --color-brand-light: var(--brand-light-color);
+  --color-brand-dark: var(--brand-dark-color);
+  --color-brand-50: var(--brand-50-color);
+  --color-brand-100: var(--brand-100-color);
+  --color-brand-200: var(--brand-200-color);
+  --color-brand-900: var(--brand-900-color);
+  --color-dark-olive: var(--dark-olive-color);
+  --color-muted-green: var(--muted-green-color);
+  --color-medical-blue: var(--medical-blue-color);
+  --color-medical-blue-light: var(--medical-blue-light-color);
 
   /* shadcn tokens */
   --color-sidebar-ring: var(--sidebar-ring);
@@ -96,6 +96,19 @@
   --sidebar-accent-foreground: #3D4A3E;
   --sidebar-border: #A0AFA0;
   --sidebar-ring: #11913C;
+
+  /* Custom Brand CSS properties - Light Scheme */
+  --brand-color: #11913C;
+  --brand-light-color: #15a845;
+  --brand-dark-color: #0d7030;
+  --brand-50-color: #edfff3;
+  --brand-100-color: #d5ffe4;
+  --brand-200-color: #adffc9;
+  --brand-900-color: #0a5c28;
+  --dark-olive-color: #3D4A3E;
+  --muted-green-color: #A0AFA0;
+  --medical-blue-color: #0092D4;
+  --medical-blue-light-color: #33a8dd;
 }
 
 .dark {
@@ -130,6 +143,19 @@
   --sidebar-accent-foreground: #e2e8e3;
   --sidebar-border: rgba(160, 175, 160, 0.2);
   --sidebar-ring: #15a845;
+
+  /* Custom Brand CSS properties - Dark Scheme */
+  --brand-color: #15a845;
+  --brand-light-color: #4ade80;
+  --brand-dark-color: #0d7030;
+  --brand-50-color: #1e3524;
+  --brand-100-color: #132b1b;
+  --brand-200-color: #0f2416;
+  --brand-900-color: #053316;
+  --dark-olive-color: #e2e8e3;
+  --muted-green-color: rgba(160, 175, 160, 0.2);
+  --medical-blue-color: #33a8dd;
+  --medical-blue-light-color: #60a5fa;
 }
 
 @layer base {
