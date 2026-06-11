@@ -176,7 +176,7 @@ export default function AppointmentsPage() {
 
       if (error) throw error;
 
-      toast.success(status === "Scheduled" ? "Vaccination schedule requested!" : "Vaccination record submitted for approval!");
+      toast.success(vaxForm.is_vaccinated_already === "no" ? "Vaccination schedule requested!" : "Vaccination record submitted for approval!");
       setVaxForm({ pet_id: "", vaccine_type: "Anti-Rabies", is_vaccinated_already: "yes", date_administered: "", expiration_date: "", scheduled_date: "", administered_by: "" });
     } catch (err: any) {
       console.error(err);
