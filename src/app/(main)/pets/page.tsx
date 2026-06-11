@@ -81,19 +81,27 @@ export default function PetsPage() {
         .from("pets")
         .select(`
           *,
-          households ( id, head_of_family, address, contact_number, email_address )
+          households ( id, head_of_family, address, contact_number, email_address ),
+          vaccination_records ( id, vaccine_type, expiration_date )
         `)
         .order("created_at", { ascending: false });
 
       if (petsError) throw petsError;
       
-      const formattedPets = (petsData || []).map((p: any) => ({
-        ...p,
-        householdName: p.households?.head_of_family || "Unknown",
-        purok: p.households?.address || "Unknown",
-        contactNumber: p.households?.contact_number || "—",
-        emailAddress: p.households?.email_address || "—",
-      }));
+      const formattedPets = (petsData || []).map((p: any) => {
+        const sortedVax = p.vaccination_records?.sort((a: any, b: any) => new Date(b.expiration_date).getTime() - new Date(a.expiration_date).getTime()) || [];
+        const latestVax = sortedVax[0];
+        return {
+          ...p,
+          householdName: p.households?.head_of_family || "Unknown",
+          purok: p.households?.address || "Unknown",
+          contactNumber: p.households?.contact_number || "—",
+          emailAddress: p.households?.email_address || "—",
+          latestVaccine: latestVax ? latestVax.vaccine_type : "No Record",
+          vaccineExpiry: latestVax ? latestVax.expiration_date : null,
+          allVaccines: sortedVax,
+        };
+      });
       setPets(formattedPets);
 
       // Fetch households for dropdown
@@ -326,19 +334,19 @@ export default function PetsPage() {
           )}
 
           <Dialog open={dialogOpen} onOpenChange={setDialogOpen}>
-            <DialogContent className="sm:max-w-md bg-[#0f2a16] border-white/10 text-white">
-              <DialogHeader>
-                <DialogTitle className="text-white/90">
+            <DialogContent className="sm:max-w-md bg-[#0f2a16] border-white/10 text-white p-6">
+              <DialogHeader className="mb-2">
+                <DialogTitle className="text-xl font-bold text-white/90">
                   Register New Pet
                 </DialogTitle>
               </DialogHeader>
               <form
                 onSubmit={handleRegister}
-                className="space-y-4 mt-2"
+                className="space-y-5"
               >
                 {/* Photo Upload Zone */}
                 <div className="space-y-2">
-                  <Label className="text-white/90 font-medium">Pet Photo</Label>
+                  <Label className="text-white/80 font-medium">Pet Photo</Label>
                   <div className="flex items-center gap-4">
                     {registerImagePreview ? (
                       <div className="relative w-20 h-20 rounded-lg overflow-hidden border border-white/10 bg-zinc-950 shrink-0">
@@ -390,10 +398,10 @@ export default function PetsPage() {
                 </div>
 
                 <div className="space-y-2">
-                  <Label className="text-white/90">Pet Name</Label>
+                  <Label className="text-white/80 font-medium">Pet Name</Label>
                   <Input
                     placeholder="e.g. Bantay"
-                    className="border-white/10 bg-white/5 text-white"
+                    className="border-white/10 bg-white/5 text-white h-11 focus-visible:ring-brand focus-visible:border-brand transition-all"
                     value={formData.name}
                     onChange={(e) => setFormData({ ...formData, name: e.target.value })}
                     required
@@ -401,13 +409,13 @@ export default function PetsPage() {
                 </div>
                 <div className="grid grid-cols-2 gap-4">
                   <div className="space-y-2">
-                    <Label className="text-white/90">Species</Label>
+                    <Label className="text-white/80 font-medium">Species</Label>
                     <Select
                       value={formData.species}
                       onValueChange={(val) => setFormData({ ...formData, species: val || "" })}
                       required
                     >
-                      <SelectTrigger className="w-full border-white/10 bg-white/5 text-white">
+                      <SelectTrigger className="w-full border-white/10 bg-white/5 text-white h-11 focus:ring-brand focus:border-brand transition-all">
                         <SelectValue placeholder="Select" />
                       </SelectTrigger>
                       <SelectContent>
@@ -417,13 +425,13 @@ export default function PetsPage() {
                     </Select>
                   </div>
                   <div className="space-y-2">
-                    <Label className="text-white/90">Gender</Label>
+                    <Label className="text-white/80 font-medium">Gender</Label>
                     <Select
                       value={formData.gender}
                       onValueChange={(val) => setFormData({ ...formData, gender: val || "" })}
                       required
                     >
-                      <SelectTrigger className="w-full border-white/10 bg-white/5 text-white">
+                      <SelectTrigger className="w-full border-white/10 bg-white/5 text-white h-11 focus:ring-brand focus:border-brand transition-all">
                         <SelectValue placeholder="Select" />
                       </SelectTrigger>
                       <SelectContent>
@@ -434,22 +442,22 @@ export default function PetsPage() {
                   </div>
                 </div>
                 <div className="space-y-2">
-                  <Label className="text-white/90">Breed</Label>
+                  <Label className="text-white/80 font-medium">Breed</Label>
                   <Input
                     placeholder="e.g. Aspin, Puspin"
-                    className="border-white/10 bg-white/5 text-white w-full"
+                    className="border-white/10 bg-white/5 text-white w-full h-11 focus-visible:ring-brand focus-visible:border-brand transition-all"
                     value={formData.breed}
                     onChange={(e) => setFormData({ ...formData, breed: e.target.value })}
                   />
                 </div>
                 <div className="space-y-2">
-                  <Label className="text-white/90">Household</Label>
+                  <Label className="text-white/80 font-medium">Household</Label>
                   <Select
                     value={formData.household_id}
                     onValueChange={(val) => setFormData({ ...formData, household_id: val || "" })}
                     required
                   >
-                    <SelectTrigger className="w-full border-white/10 bg-white/5 text-white">
+                    <SelectTrigger className="w-full border-white/10 bg-white/5 text-white h-11 focus:ring-brand focus:border-brand transition-all">
                       <SelectValue placeholder="Select household" />
                     </SelectTrigger>
                     <SelectContent>
@@ -461,18 +469,18 @@ export default function PetsPage() {
                     </SelectContent>
                   </Select>
                 </div>
-                <div className="flex justify-end gap-3 pt-2">
+                <div className="flex justify-end gap-3 pt-4">
                   <Button
                     type="button"
                     variant="outline"
                     onClick={() => setDialogOpen(false)}
-                    className="bg-white/5 border-white/10 text-white hover:bg-white/10"
+                    className="bg-white/5 border-white/10 text-white hover:bg-white/10 h-11 px-6"
                   >
                     Cancel
                   </Button>
                   <Button
                     type="submit"
-                    className="bg-brand hover:bg-brand-light text-white"
+                    className="bg-brand hover:bg-brand-light text-white h-11 px-6 font-semibold shadow-lg shadow-brand/20 transition-all"
                     disabled={submitting}
                   >
                     {submitting ? <Loader2 size={16} className="animate-spin mr-2" /> : null}
@@ -484,12 +492,12 @@ export default function PetsPage() {
           </Dialog>
 
           <Dialog open={editDialogOpen} onOpenChange={setEditDialogOpen}>
-            <DialogContent className="sm:max-w-md bg-[#0f2a16] border-white/10 text-white">
-              <DialogHeader>
-                <DialogTitle className="text-white/90 flex items-center justify-between">
+            <DialogContent className="sm:max-w-md bg-[#0f2a16] border-white/10 text-white p-6">
+              <DialogHeader className="mb-2">
+                <DialogTitle className="text-xl font-bold text-white/90 flex items-center justify-between">
                   <span>Edit Pet Details</span>
                   {editFormData.id && (
-                    <span className="font-mono text-xs text-white/40 bg-white/5 border border-white/10 px-2 py-0.5 rounded mr-4">
+                    <span className="font-mono text-xs text-white/40 bg-white/5 border border-white/10 px-2 py-0.5 rounded mr-4 font-normal">
                       {editFormData.id}
                     </span>
                   )}
@@ -497,11 +505,11 @@ export default function PetsPage() {
               </DialogHeader>
               <form
                 onSubmit={handleUpdatePet}
-                className="space-y-4 mt-2"
+                className="space-y-5"
               >
                 {/* Photo Upload Zone */}
                 <div className="space-y-2">
-                  <Label className="text-white/90 font-medium">Pet Photo</Label>
+                  <Label className="text-white/80 font-medium">Pet Photo</Label>
                   <div className="flex items-center gap-4">
                     {editImagePreview ? (
                       <div className="relative w-20 h-20 rounded-lg overflow-hidden border border-white/10 bg-zinc-950 shrink-0">
@@ -553,10 +561,10 @@ export default function PetsPage() {
                 </div>
 
                 <div className="space-y-2">
-                  <Label className="text-white/90">Pet Name</Label>
+                  <Label className="text-white/80 font-medium">Pet Name</Label>
                   <Input
                     placeholder="e.g. Bantay"
-                    className="border-white/10 bg-white/5 text-white w-full"
+                    className="border-white/10 bg-white/5 text-white w-full h-11 focus-visible:ring-brand focus-visible:border-brand transition-all"
                     value={editFormData.name}
                     onChange={(e) => setEditFormData({ ...editFormData, name: e.target.value })}
                     required
@@ -564,13 +572,13 @@ export default function PetsPage() {
                 </div>
                 <div className="grid grid-cols-2 gap-4">
                   <div className="space-y-2">
-                    <Label className="text-white/90">Species</Label>
+                    <Label className="text-white/80 font-medium">Species</Label>
                     <Select
                       value={editFormData.species}
                       onValueChange={(val) => setEditFormData({ ...editFormData, species: val || "" })}
                       required
                     >
-                      <SelectTrigger className="w-full border-white/10 bg-white/5 text-white">
+                      <SelectTrigger className="w-full border-white/10 bg-white/5 text-white h-11 focus:ring-brand focus:border-brand transition-all">
                         <SelectValue placeholder="Select" />
                       </SelectTrigger>
                       <SelectContent>
@@ -580,13 +588,13 @@ export default function PetsPage() {
                     </Select>
                   </div>
                   <div className="space-y-2">
-                    <Label className="text-white/90">Gender</Label>
+                    <Label className="text-white/80 font-medium">Gender</Label>
                     <Select
                       value={editFormData.gender}
                       onValueChange={(val) => setEditFormData({ ...editFormData, gender: val || "" })}
                       required
                     >
-                      <SelectTrigger className="w-full border-white/10 bg-white/5 text-white">
+                      <SelectTrigger className="w-full border-white/10 bg-white/5 text-white h-11 focus:ring-brand focus:border-brand transition-all">
                         <SelectValue placeholder="Select" />
                       </SelectTrigger>
                       <SelectContent>
@@ -597,22 +605,22 @@ export default function PetsPage() {
                   </div>
                 </div>
                 <div className="space-y-2">
-                  <Label className="text-white/90">Breed</Label>
+                  <Label className="text-white/80 font-medium">Breed</Label>
                   <Input
                     placeholder="e.g. Aspin, Puspin"
-                    className="border-white/10 bg-white/5 text-white w-full"
+                    className="border-white/10 bg-white/5 text-white w-full h-11 focus-visible:ring-brand focus-visible:border-brand transition-all"
                     value={editFormData.breed}
                     onChange={(e) => setEditFormData({ ...editFormData, breed: e.target.value })}
                   />
                 </div>
                 <div className="space-y-2">
-                  <Label className="text-white/90">Household</Label>
+                  <Label className="text-white/80 font-medium">Household</Label>
                   <Select
                     value={editFormData.household_id}
                     onValueChange={(val) => setEditFormData({ ...editFormData, household_id: val || "" })}
                     required
                   >
-                    <SelectTrigger className="w-full border-white/10 bg-white/5 text-white">
+                    <SelectTrigger className="w-full border-white/10 bg-white/5 text-white h-11 focus:ring-brand focus:border-brand transition-all">
                       <SelectValue placeholder="Select household" />
                     </SelectTrigger>
                     <SelectContent>
@@ -625,13 +633,13 @@ export default function PetsPage() {
                   </Select>
                 </div>
                 <div className="space-y-2">
-                  <Label className="text-white/90">Status</Label>
+                  <Label className="text-white/80 font-medium">Status</Label>
                   <Select
                     value={editFormData.status}
                     onValueChange={(val) => setEditFormData({ ...editFormData, status: val || "" })}
                     required
                   >
-                    <SelectTrigger className="w-full border-white/10 bg-white/5 text-white">
+                    <SelectTrigger className="w-full border-white/10 bg-white/5 text-white h-11 focus:ring-brand focus:border-brand transition-all">
                       <SelectValue placeholder="Select status" />
                     </SelectTrigger>
                     <SelectContent>
@@ -641,18 +649,18 @@ export default function PetsPage() {
                     </SelectContent>
                   </Select>
                 </div>
-                <div className="flex justify-end gap-3 pt-2">
+                <div className="flex justify-end gap-3 pt-4">
                   <Button
                     type="button"
                     variant="outline"
                     onClick={() => setEditDialogOpen(false)}
-                    className="bg-white/5 border-white/10 text-white hover:bg-white/10"
+                    className="bg-white/5 border-white/10 text-white hover:bg-white/10 h-11 px-6"
                   >
                     Cancel
                   </Button>
                   <Button
                     type="submit"
-                    className="bg-brand hover:bg-brand-light text-white"
+                    className="bg-brand hover:bg-brand-light text-white h-11 px-6 font-semibold shadow-lg shadow-brand/20 transition-all"
                     disabled={submitting}
                   >
                     {submitting ? <Loader2 size={16} className="animate-spin mr-2" /> : null}
@@ -685,6 +693,9 @@ export default function PetsPage() {
                   </TableHead>
                   <TableHead className="text-white/70 font-semibold text-xs uppercase tracking-wider">
                     Status
+                  </TableHead>
+                  <TableHead className="text-white/70 font-semibold text-xs uppercase tracking-wider">
+                    Vaccine
                   </TableHead>
                   <TableHead className="text-white/70 font-semibold text-xs uppercase tracking-wider text-right pr-6">
                     Actions
@@ -770,6 +781,14 @@ export default function PetsPage() {
                         >
                           {pet.status}
                         </Badge>
+                      </TableCell>
+                      <TableCell>
+                        <div className="flex flex-col gap-0.5">
+                          <span className="text-sm text-white/80">{pet.latestVaccine}</span>
+                          {pet.vaccineExpiry && (
+                            <span className="text-[11px] text-white/50">Exp: {new Date(pet.vaccineExpiry).toLocaleDateString()}</span>
+                          )}
+                        </div>
                       </TableCell>
                       <TableCell className="text-right pr-6">
                         <div className="flex items-center justify-end gap-1">
@@ -919,6 +938,27 @@ export default function PetsPage() {
                           <span className="text-white/70 truncate" title={pet.purok}>
                             {pet.purok}
                           </span>
+                        </div>
+
+                        {/* Vaccination Info */}
+                        <div className="flex items-start gap-2 text-white/80 pt-1">
+                          <Syringe size={13} className="text-medical-blue shrink-0 mt-1" />
+                          <div className="flex flex-col w-full overflow-hidden">
+                            {pet.allVaccines && pet.allVaccines.length > 0 ? (
+                              <div className="flex gap-2 overflow-x-auto pb-1 snap-x scroll-smooth" style={{ scrollbarWidth: 'none' }}>
+                                {pet.allVaccines.map((vax: any) => (
+                                  <div key={vax.id} className="flex-shrink-0 bg-white/[0.04] border border-white/10 rounded px-2 py-1 snap-start">
+                                    <span className="block text-white/80 truncate font-medium text-[10px] max-w-[120px]">{vax.vaccine_type}</span>
+                                    <span className="block text-white/40 text-[9px]">Exp: {new Date(vax.expiration_date).toLocaleDateString()}</span>
+                                  </div>
+                                ))}
+                              </div>
+                            ) : (
+                              <div className="flex flex-col mt-0.5">
+                                <span className="text-white/70 truncate font-medium">No Record</span>
+                              </div>
+                            )}
+                          </div>
                         </div>
                       </div>
                     </div>

@@ -187,7 +187,9 @@ export default function UsersPage() {
               onValueChange={(val) => setRoleFilter(val || "")}
             >
               <SelectTrigger className="w-full sm:w-48 h-10 bg-white/5 border-white/10 text-white">
-                <SelectValue placeholder="Filter by Role" />
+                <SelectValue placeholder="Filter by Role">
+                  {roleFilter === "All" ? "All Roles" : roleFilter}
+                </SelectValue>
               </SelectTrigger>
               <SelectContent>
                 <SelectItem value="All">All Roles</SelectItem>

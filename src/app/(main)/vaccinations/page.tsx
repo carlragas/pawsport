@@ -21,7 +21,15 @@ import {
   SelectTrigger,
   SelectValue,
 } from "@/components/ui/select";
-import { Search, Syringe, Plus, Clock, FileText, Loader2 } from "lucide-react";
+import { Search, Syringe, Plus, Clock, FileText, Loader2, Edit, Trash2 } from "lucide-react";
+import {
+  Dialog,
+  DialogContent,
+  DialogHeader,
+  DialogTitle,
+  DialogTrigger,
+} from "@/components/ui/dialog";
+import { Label } from "@/components/ui/label";
 import {
   getVaccinationStatus,
   getDaysUntilExpiry,
@@ -40,23 +48,47 @@ export default function VaccinationsPage() {
   const [vaccinations, setVaccinations] = useState<any[]>([]);
   const [loading, setLoading] = useState(true);
 
+  // Dialog state
+  const [isLogOpen, setIsLogOpen] = useState(false);
+  const [isSubmitting, setIsSubmitting] = useState(false);
+  const [pets, setPets] = useState<any[]>([]);
+  const [profile, setProfile] = useState<any>(null);
+  const [refreshTrigger, setRefreshTrigger] = useState(0);
+  const [editingId, setEditingId] = useState<string | null>(null);
+
+  const [logForm, setLogForm] = useState({
+    pet_id: "",
+    vaccine_type: "Anti-Rabies",
+    date_administered: "",
+    expiration_date: "",
+    administered_by: "",
+  });
+
   useEffect(() => {
     const fetchData = async () => {
       setLoading(true);
       const supabase = createClient();
       
-      // Fetch user role
+      // Fetch user role & profile
       const { data: { user } } = await supabase.auth.getUser();
       if (user) {
-        const { data: roleData } = await supabase.from("profiles").select("role").eq("id", user.id).single();
-        if (roleData) setUserRole(roleData.role);
+        const { data: roleData } = await supabase.from("profiles").select("*").eq("id", user.id).single();
+        if (roleData) {
+          setUserRole(roleData.role);
+          setProfile(roleData);
+        }
       }
+
+      // Fetch pets for dropdown
+      const { data: petsData } = await supabase.from('pets').select('id, name').order('name');
+      if (petsData) setPets(petsData);
 
       // Fetch vaccinations joined with pets and households
       const { data: vacData, error } = await supabase
         .from('vaccination_records')
         .select(`
           id,
+          pet_id,
           vaccine_type,
           date_administered,
           expiration_date,
@@ -73,6 +105,7 @@ export default function VaccinationsPage() {
       if (vacData && !error) {
         const formatted = vacData.map((record: any) => ({
           id: record.id,
+          pet_id: record.pet_id,
           petName: record.pets?.name || "Unknown Pet",
           householdName: record.pets?.households?.head_of_family || "Unknown Household",
           vaccine_type: record.vaccine_type,
@@ -89,7 +122,85 @@ export default function VaccinationsPage() {
     };
 
     fetchData();
-  }, []);
+  }, [refreshTrigger]);
+
+  const handleLogVaccination = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!logForm.pet_id || !logForm.date_administered || !logForm.expiration_date) {
+      alert("Please fill in all required fields");
+      return;
+    }
+    
+    setIsSubmitting(true);
+    const supabase = createClient();
+    try {
+      const administered_by = logForm.administered_by.trim() || profile?.full_name || profile?.profile_id || "Staff";
+      let error;
+      
+      if (editingId) {
+        const { error: updateError } = await supabase.from("vaccination_records").update({
+          pet_id: logForm.pet_id,
+          vaccine_type: logForm.vaccine_type,
+          date_administered: logForm.date_administered,
+          expiration_date: logForm.expiration_date,
+          administered_by,
+        }).eq("id", editingId);
+        error = updateError;
+      } else {
+        const { error: insertError } = await supabase.from("vaccination_records").insert({
+          pet_id: logForm.pet_id,
+          vaccine_type: logForm.vaccine_type,
+          date_administered: logForm.date_administered,
+          expiration_date: logForm.expiration_date,
+          administered_by,
+        });
+        error = insertError;
+      }
+      
+      if (error) throw error;
+      
+      setIsLogOpen(false);
+      setLogForm({
+        pet_id: "",
+        vaccine_type: "Anti-Rabies",
+        date_administered: "",
+        expiration_date: "",
+        administered_by: "",
+      });
+      setEditingId(null);
+      setRefreshTrigger(prev => prev + 1);
+    } catch (err) {
+      console.error(err);
+      alert("Failed to save vaccination");
+    } finally {
+      setIsSubmitting(false);
+    }
+  };
+
+  const handleEditClick = (record: any) => {
+    setEditingId(record.id);
+    setLogForm({
+      pet_id: record.pet_id || "",
+      vaccine_type: record.vaccine_type,
+      date_administered: record.date_administered,
+      expiration_date: record.expiration_date,
+      administered_by: record.administered_by !== "Unknown" ? record.administered_by : "",
+    });
+    setIsLogOpen(true);
+  };
+
+  const handleDelete = async (id: string) => {
+    if (!confirm("Are you sure you want to delete this vaccination record?")) return;
+    try {
+      const supabase = createClient();
+      const { error } = await supabase.from("vaccination_records").delete().eq("id", id);
+      if (error) throw error;
+      setRefreshTrigger(prev => prev + 1);
+    } catch (err) {
+      console.error(err);
+      alert("Failed to delete record");
+    }
+  };
 
   const filtered = vaccinations.filter((v) => {
     const matchesSearch =
@@ -125,7 +236,9 @@ export default function VaccinationsPage() {
             </div>
             <Select value={statusFilter} onValueChange={(val) => setStatusFilter(val || "")}>
               <SelectTrigger className="w-full sm:w-48 h-10 bg-white/5 border-white/10 text-white">
-                <SelectValue placeholder="Filter by Status" />
+                <SelectValue placeholder="Filter by Status">
+                  {statusFilter === "All" ? "All Statuses" : statusFilter}
+                </SelectValue>
               </SelectTrigger>
               <SelectContent>
                 <SelectItem value="All">All Statuses</SelectItem>
@@ -137,10 +250,111 @@ export default function VaccinationsPage() {
           </div>
           
           {userRole !== "Member" && (
-            <Button className="bg-medical-blue hover:bg-medical-blue-light text-white shadow-md shadow-medical-blue/20">
-              <Plus size={16} className="mr-2" />
-              Log Vaccination
-            </Button>
+            <Dialog open={isLogOpen} onOpenChange={(open) => {
+              setIsLogOpen(open);
+              if (!open) setEditingId(null);
+            }}>
+              <Button 
+                className="bg-medical-blue hover:bg-medical-blue-light text-white shadow-md shadow-medical-blue/20"
+                onClick={() => {
+                  setEditingId(null);
+                  setLogForm({
+                    pet_id: "",
+                    vaccine_type: "Anti-Rabies",
+                    date_administered: "",
+                    expiration_date: "",
+                    administered_by: "",
+                  });
+                  setIsLogOpen(true);
+                }}
+              >
+                <Plus size={16} className="mr-2" />
+                Log Vaccination
+              </Button>
+              <DialogContent className="bg-[#0a1f10] border-white/10 text-white sm:max-w-md p-6">
+                <DialogHeader className="mb-2">
+                  <DialogTitle className="text-xl font-bold flex items-center gap-2">
+                    <Syringe className="text-medical-blue" size={20} />
+                    {editingId ? "Edit Vaccination" : "Log Vaccination"}
+                  </DialogTitle>
+                </DialogHeader>
+                <form onSubmit={handleLogVaccination} className="space-y-5">
+                  <div className="space-y-2">
+                    <Label className="text-white/80 font-medium">Select Pet</Label>
+                    <Select value={logForm.pet_id} onValueChange={(v) => setLogForm({ ...logForm, pet_id: v })}>
+                      <SelectTrigger className="w-full bg-white/5 border-white/10 text-white h-12 focus:ring-medical-blue focus:border-medical-blue transition-all">
+                        <SelectValue placeholder="Choose a pet">
+                          {logForm.pet_id ? pets.find(p => p.id === logForm.pet_id)?.name : "Choose a pet"}
+                        </SelectValue>
+                      </SelectTrigger>
+                      <SelectContent>
+                        {pets.map((pet) => (
+                          <SelectItem key={pet.id} value={pet.id}>{pet.name}</SelectItem>
+                        ))}
+                      </SelectContent>
+                    </Select>
+                  </div>
+                  
+                  <div className="space-y-2">
+                    <Label className="text-white/80 font-medium">Vaccine Type</Label>
+                    <Input 
+                      value={logForm.vaccine_type}
+                      onChange={(e) => setLogForm({ ...logForm, vaccine_type: e.target.value })}
+                      className="w-full bg-white/5 border-white/10 text-white h-12 focus-visible:ring-medical-blue focus-visible:border-medical-blue transition-all"
+                      required
+                    />
+                  </div>
+                  
+                  <div className="space-y-2">
+                    <Label className="text-white/80 font-medium">Administered By (Doctor/Vet)</Label>
+                    <Input 
+                      value={logForm.administered_by}
+                      onChange={(e) => setLogForm({ ...logForm, administered_by: e.target.value })}
+                      placeholder="e.g. Dr. Juan Reyes"
+                      className="w-full bg-white/5 border-white/10 text-white h-12 focus-visible:ring-medical-blue focus-visible:border-medical-blue transition-all"
+                    />
+                  </div>
+                  
+                  <div className="grid grid-cols-2 gap-4">
+                    <div className="space-y-2">
+                      <Label className="text-white/80 font-medium">Date Administered</Label>
+                      <Input 
+                        type="date"
+                        required
+                        value={logForm.date_administered}
+                        onChange={(e) => setLogForm({ ...logForm, date_administered: e.target.value })}
+                        className="w-full bg-white/5 border-white/10 text-white [color-scheme:dark] h-12 focus-visible:ring-medical-blue focus-visible:border-medical-blue transition-all"
+                      />
+                    </div>
+                    <div className="space-y-2">
+                      <Label className="text-white/80 font-medium">Expiration Date</Label>
+                      <Input 
+                        type="date"
+                        required
+                        value={logForm.expiration_date}
+                        onChange={(e) => setLogForm({ ...logForm, expiration_date: e.target.value })}
+                        className="w-full bg-white/5 border-white/10 text-white [color-scheme:dark] h-12 focus-visible:ring-medical-blue focus-visible:border-medical-blue transition-all"
+                      />
+                    </div>
+                  </div>
+                  
+                  <div className="flex justify-end gap-3 pt-4">
+                    <Button
+                      type="button"
+                      variant="outline"
+                      onClick={() => setIsLogOpen(false)}
+                      className="bg-white/5 border-white/10 text-white hover:bg-white/10 h-12 px-6"
+                    >
+                      Cancel
+                    </Button>
+                    <Button type="submit" disabled={isSubmitting || !logForm.pet_id} className="bg-medical-blue hover:bg-medical-blue-light text-white h-12 px-6 font-semibold shadow-lg shadow-medical-blue/20 transition-all">
+                      {isSubmitting ? <Loader2 size={16} className="animate-spin mr-2" /> : null}
+                      Save Vaccination Record
+                    </Button>
+                  </div>
+                </form>
+              </DialogContent>
+            </Dialog>
           )}
         </div>
 
@@ -213,6 +427,9 @@ export default function VaccinationsPage() {
                         >
                           {status}
                         </Badge>
+                        <p className="text-xs text-white/80 font-medium">
+                          {formatDate(record.expiration_date)}
+                        </p>
                         <p className={`text-[11px] flex items-center gap-1 font-medium ${
                           status === "Overdue" ? "text-destructive" :
                           status === "Upcoming Renewal" ? "text-medical-blue" :
@@ -226,9 +443,14 @@ export default function VaccinationsPage() {
                       </div>
                     </TableCell>
                     <TableCell className="text-right pr-6">
-                      <Button variant="ghost" size="icon" className="text-white/50 hover:text-brand hover:bg-brand/10">
-                        <FileText size={16} />
-                      </Button>
+                      <div className="flex items-center justify-end gap-1">
+                        <Button variant="ghost" size="icon" onClick={() => handleEditClick(record)} className="text-white/50 hover:text-brand hover:bg-brand/10">
+                          <Edit size={16} />
+                        </Button>
+                        <Button variant="ghost" size="icon" onClick={() => handleDelete(record.id)} className="text-white/50 hover:text-destructive hover:bg-destructive/10">
+                          <Trash2 size={16} />
+                        </Button>
+                      </div>
                     </TableCell>
                   </TableRow>
                 );
