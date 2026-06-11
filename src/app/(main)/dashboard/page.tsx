@@ -433,7 +433,8 @@ export default function DashboardPage() {
                         No vaccination data available
                       </div>
                     ) : (
-                      <ResponsiveContainer width="100%" height="100%">
+                      <div className="flex-1 w-full min-h-0">
+                        <ResponsiveContainer width="100%" height="100%">
                         <PieChart>
                           <Pie
                             data={vaccinationSummary}
@@ -497,7 +498,8 @@ export default function DashboardPage() {
                             )}
                           />
                         </PieChart>
-                      </ResponsiveContainer>
+                        </ResponsiveContainer>
+                      </div>
                     )}
                   </CardContent>
                 </Card>
@@ -513,7 +515,8 @@ export default function DashboardPage() {
                         No pet status data available
                       </div>
                     ) : (
-                      <ResponsiveContainer width="100%" height="100%">
+                      <div className="flex-1 w-full min-h-0">
+                        <ResponsiveContainer width="100%" height="100%">
                         <BarChart
                           data={petStatusSummary}
                           layout="vertical"
@@ -545,7 +548,8 @@ export default function DashboardPage() {
                             ))}
                           </Bar>
                         </BarChart>
-                      </ResponsiveContainer>
+                        </ResponsiveContainer>
+                      </div>
                     )}
                   </CardContent>
                 </Card>
@@ -556,7 +560,8 @@ export default function DashboardPage() {
                 </h2>
                 <Card className="bg-white/[0.03] border border-white/[0.06] backdrop-blur-sm flex-1">
                   <CardContent className="p-4 w-full h-[220px] flex flex-col">
-                    <ResponsiveContainer width="100%" height="100%">
+                    <div className="flex-1 w-full min-h-0">
+                      <ResponsiveContainer width="100%" height="100%">
                       <AreaChart data={registrationTrends} margin={{ top: 10, right: 10, left: -25, bottom: 0 }}>
                         <defs>
                           <linearGradient id="colorCount" x1="0" y1="0" x2="0" y2="1">
@@ -578,7 +583,8 @@ export default function DashboardPage() {
                         />
                         <Area type="monotone" dataKey="count" stroke="#0ea5e9" strokeWidth={2} fillOpacity={1} fill="url(#colorCount)" />
                       </AreaChart>
-                    </ResponsiveContainer>
+                      </ResponsiveContainer>
+                    </div>
                   </CardContent>
                 </Card>
               </div>
