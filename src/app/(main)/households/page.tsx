@@ -3,6 +3,7 @@
 import { useEffect, useState } from "react";
 import Link from "next/link";
 import { Header } from "@/components/header";
+import { PaginationControls } from "@/components/pagination-controls";
 import { Card, CardContent } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -50,6 +51,10 @@ export default function HouseholdsPage() {
   const [search, setSearch] = useState("");
   const [userRole, setUserRole] = useState<string | null>(null);
   
+  const [currentPage, setCurrentPage] = useState(1);
+  const [itemsPerPage, setItemsPerPage] = useState(20);
+  const [sortBy, setSortBy] = useState("created_at_desc");
+
   const [dialogOpen, setDialogOpen] = useState(false);
   const [submitting, setSubmitting] = useState(false);
   const [deleteDialogOpen, setDeleteDialogOpen] = useState(false);
@@ -164,7 +169,21 @@ export default function HouseholdsPage() {
       h.address?.toLowerCase().includes(search.toLowerCase()) ||
       h.email_address?.toLowerCase().includes(search.toLowerCase())
     );
+  }).sort((a, b) => {
+    switch (sortBy) {
+      case "name_asc": return a.head_of_family.localeCompare(b.head_of_family);
+      case "name_desc": return b.head_of_family.localeCompare(a.head_of_family);
+      case "created_at_asc": return new Date(a.created_at || 0).getTime() - new Date(b.created_at || 0).getTime();
+      case "created_at_desc": default: return new Date(b.created_at || 0).getTime() - new Date(a.created_at || 0).getTime();
+    }
   });
+
+  useEffect(() => {
+    setCurrentPage(1);
+  }, [search, sortBy]);
+
+  const totalPages = Math.ceil(filtered.length / itemsPerPage);
+  const paginatedHouseholds = filtered.slice((currentPage - 1) * itemsPerPage, currentPage * itemsPerPage);
 
   return (
     <>
@@ -188,6 +207,23 @@ export default function HouseholdsPage() {
                 className="pl-9 h-10 bg-white/5 border border-white/10 text-white placeholder:text-white/30 w-full"
               />
             </div>
+            
+            <Select value={sortBy} onValueChange={(val) => setSortBy(val || "created_at_desc")}>
+              <SelectTrigger className="w-full sm:w-48 h-10 bg-white/5 border-white/10 text-white">
+                <div className="flex-1 text-left truncate">
+                  {sortBy === "created_at_desc" && "Sort by: Newest First"}
+                  {sortBy === "created_at_asc" && "Sort by: Oldest First"}
+                  {sortBy === "name_asc" && "Sort by: Name A-Z"}
+                  {sortBy === "name_desc" && "Sort by: Name Z-A"}
+                </div>
+              </SelectTrigger>
+              <SelectContent>
+                <SelectItem value="created_at_desc">Sort by: Newest First</SelectItem>
+                <SelectItem value="created_at_asc">Sort by: Oldest First</SelectItem>
+                <SelectItem value="name_asc">Sort by: Name A-Z</SelectItem>
+                <SelectItem value="name_desc">Sort by: Name Z-A</SelectItem>
+              </SelectContent>
+            </Select>
           </div>
 
           {userRole !== "Member" && (
@@ -313,10 +349,11 @@ export default function HouseholdsPage() {
 
         {/* Count */}
         <p className="text-sm text-white/50">
-          Showing{" "}
-          <span className="font-semibold text-white/90">
-            {filtered.length}
-          </span>{" "}
+          Showing <span className="font-semibold text-white/90">
+            {filtered.length === 0 ? 0 : (currentPage - 1) * itemsPerPage + 1}
+          </span> - <span className="font-semibold text-white/90">
+            {Math.min(currentPage * itemsPerPage, filtered.length)}
+          </span> of <span className="font-semibold text-white/90">{filtered.length}</span>{" "}
           household{filtered.length !== 1 ? "s" : ""}
         </p>
 
@@ -363,7 +400,7 @@ export default function HouseholdsPage() {
                   </TableCell>
                 </TableRow>
               ) : (
-                filtered.map((h) => (
+                paginatedHouseholds.map((h) => (
                   <TableRow
                     key={h.id}
                     className="border-white/5 hover:bg-white/5 transition-colors"
@@ -427,7 +464,7 @@ export default function HouseholdsPage() {
                             <Eye size={15} />
                           </Button>
                         </Link>
-                        {userRole === "Admin" && (
+                        {userRole !== "Member" && (
                           <Button
                             variant="ghost"
                             size="icon"
@@ -448,6 +485,24 @@ export default function HouseholdsPage() {
             </TableBody>
           </Table>
         </Card>
+
+        {/* Pagination Controls */}
+        {filtered.length > 0 && (
+          <div className="mt-8 border-t border-white/10 pt-6 flex justify-center">
+            <div className="max-w-2xl w-full">
+              <PaginationControls
+                currentPage={currentPage}
+                totalPages={totalPages}
+                itemsPerPage={itemsPerPage}
+                onPageChange={setCurrentPage}
+                onItemsPerPageChange={(items) => {
+                  setItemsPerPage(items);
+                  setCurrentPage(1);
+                }}
+              />
+            </div>
+          </div>
+        )}
       </div>
     </>
   );

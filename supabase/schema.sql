@@ -147,13 +147,13 @@ CREATE POLICY "Admins can update households"
     )
   );
 
--- Households: Admins can delete
-CREATE POLICY "Admins can delete households"
+-- Households: Staff can delete
+CREATE POLICY "Staff can delete households"
   ON households FOR DELETE
   USING (
     EXISTS (
       SELECT 1 FROM profiles p
-      WHERE p.id = auth.uid() AND p.role = 'Admin'
+      WHERE p.id = auth.uid() AND p.role IN ('Admin', 'Encoder')
     )
   );
 
@@ -192,13 +192,13 @@ CREATE POLICY "Staff can update pets"
     )
   );
 
--- Pets: Admins can delete
-CREATE POLICY "Admins can delete pets"
+-- Pets: Staff can delete
+CREATE POLICY "Staff can delete pets"
   ON pets FOR DELETE
   USING (
     EXISTS (
       SELECT 1 FROM profiles p
-      WHERE p.id = auth.uid() AND p.role = 'Admin'
+      WHERE p.id = auth.uid() AND p.role IN ('Admin', 'Encoder')
     )
   );
 
@@ -232,13 +232,13 @@ CREATE POLICY "Staff can update vaccinations"
     )
   );
 
--- Vaccinations: Admins can delete
-CREATE POLICY "Admins can delete vaccinations"
+-- Vaccinations: Staff can delete
+CREATE POLICY "Staff can delete vaccinations"
   ON vaccination_records FOR DELETE
   USING (
     EXISTS (
       SELECT 1 FROM profiles p
-      WHERE p.id = auth.uid() AND p.role = 'Admin'
+      WHERE p.id = auth.uid() AND p.role IN ('Admin', 'Encoder')
     )
   );
 

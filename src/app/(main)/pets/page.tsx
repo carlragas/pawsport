@@ -6,6 +6,7 @@ import { Header } from "@/components/header";
 import { Card } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { ImageCropper } from "@/components/image-cropper";
+import { PaginationControls } from "@/components/pagination-controls";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Badge } from "@/components/ui/badge";
@@ -113,6 +114,14 @@ export default function PetsPage() {
   const [statusFilter, setStatusFilter] = useState("All Status");
   const [viewMode, setViewMode] = useState<"table" | "card">("card");
 
+  const [currentPage, setCurrentPage] = useState(1);
+  const [itemsPerPage, setItemsPerPage] = useState(20);
+  const [sortBy, setSortBy] = useState("created_at_desc");
+
+  useEffect(() => {
+    setCurrentPage(1);
+  }, [search, speciesFilter, statusFilter, sortBy]);
+
   const [dialogOpen, setDialogOpen] = useState(false);
   const [editDialogOpen, setEditDialogOpen] = useState(false);
   const [submitting, setSubmitting] = useState(false);
@@ -167,7 +176,7 @@ export default function PetsPage() {
       if (petsError) throw petsError;
       
       const formattedPets = (petsData || []).map((p: any) => {
-        const sortedVax = p.vaccination_records?.sort((a: any, b: any) => new Date(b.expiration_date).getTime() - new Date(a.expiration_date).getTime()) || [];
+        const sortedVax = p.vaccination_records?.sort((a: any, b: any) => new Date(a.expiration_date).getTime() - new Date(b.expiration_date).getTime()) || [];
         const latestVax = sortedVax[0];
         const status = latestVax ? getVaccinationStatus(latestVax.expiration_date) : "No Record";
         return {
@@ -339,7 +348,17 @@ export default function PetsPage() {
     const matchesSpecies = speciesFilter === "All Species" || pet.species === speciesFilter;
     const matchesStatus = statusFilter === "All Status" || pet.status === statusFilter;
     return matchesSearch && matchesSpecies && matchesStatus;
+  }).sort((a, b) => {
+    switch (sortBy) {
+      case "name_asc": return a.name.localeCompare(b.name);
+      case "name_desc": return b.name.localeCompare(a.name);
+      case "created_at_asc": return new Date(a.created_at || 0).getTime() - new Date(b.created_at || 0).getTime();
+      case "created_at_desc": default: return new Date(b.created_at || 0).getTime() - new Date(a.created_at || 0).getTime();
+    }
   });
+
+  const totalPages = Math.ceil(filtered.length / itemsPerPage);
+  const paginatedPets = filtered.slice((currentPage - 1) * itemsPerPage, currentPage * itemsPerPage);
 
   return (
     <>
@@ -403,6 +422,22 @@ export default function PetsPage() {
                   <SelectItem value="Active">Active</SelectItem>
                   <SelectItem value="Deceased">Deceased</SelectItem>
                   <SelectItem value="Relocated">Relocated</SelectItem>
+                </SelectContent>
+              </Select>
+              <Select value={sortBy} onValueChange={(val) => setSortBy(val || "created_at_desc")}>
+                <SelectTrigger className="w-full sm:w-48 h-10 bg-white/5 border-white/10 text-white">
+                  <div className="flex-1 text-left truncate">
+                    {sortBy === "created_at_desc" && "Sort by: Newest First"}
+                    {sortBy === "created_at_asc" && "Sort by: Oldest First"}
+                    {sortBy === "name_asc" && "Sort by: Name A-Z"}
+                    {sortBy === "name_desc" && "Sort by: Name Z-A"}
+                  </div>
+                </SelectTrigger>
+                <SelectContent>
+                  <SelectItem value="created_at_desc">Sort by: Newest First</SelectItem>
+                  <SelectItem value="created_at_asc">Sort by: Oldest First</SelectItem>
+                  <SelectItem value="name_asc">Sort by: Name A-Z</SelectItem>
+                  <SelectItem value="name_desc">Sort by: Name Z-A</SelectItem>
                 </SelectContent>
               </Select>
 
@@ -851,7 +886,11 @@ export default function PetsPage() {
         </div>
 
         <p className="text-sm text-white/50">
-          Showing <span className="font-semibold text-white/90">{filtered.length}</span>{" "}
+          Showing <span className="font-semibold text-white/90">
+            {filtered.length === 0 ? 0 : (currentPage - 1) * itemsPerPage + 1}
+          </span> - <span className="font-semibold text-white/90">
+            {Math.min(currentPage * itemsPerPage, filtered.length)}
+          </span> of <span className="font-semibold text-white/90">{filtered.length}</span>{" "}
           pet{filtered.length !== 1 ? "s" : ""}
         </p>
 
@@ -895,7 +934,7 @@ export default function PetsPage() {
                     </TableCell>
                   </TableRow>
                 ) : (
-                  filtered.map((pet) => (
+                  paginatedPets.map((pet) => (
                     <TableRow key={pet.id} className="border-white/5 hover:bg-white/5 transition-colors">
                       <TableCell className="pl-6">
                         <div className="flex items-center gap-3">
@@ -990,7 +1029,7 @@ export default function PetsPage() {
                               <Edit size={15} />
                             </Button>
                           )}
-                          {userRole === "Admin" && (
+                          {userRole !== "Member" && (
                             <Button
                               variant="ghost"
                               size="icon"
@@ -1034,7 +1073,7 @@ export default function PetsPage() {
                 No registered pets found matching search filters.
               </div>
             ) : (
-              filtered.map((pet) => (
+              paginatedPets.map((pet) => (
                 <Card key={pet.id} className="w-full max-w-[300px] mx-auto sm:mx-0 bg-white/[0.03] border border-white/[0.06] backdrop-blur-sm overflow-hidden flex flex-col group hover:border-brand/30 transition-all duration-300 hover:shadow-lg hover:shadow-black/20">
                   {/* Photo Header */}
                   <div className="relative aspect-square w-full bg-zinc-950 flex items-center justify-center overflow-hidden border-b border-white/[0.06]">
@@ -1182,7 +1221,7 @@ export default function PetsPage() {
                           Edit
                         </Button>
                       )}
-                      {userRole === "Admin" && (
+                      {userRole !== "Member" && (
                         <Button
                           variant="outline"
                           size="sm"
@@ -1201,6 +1240,24 @@ export default function PetsPage() {
                 </Card>
               ))
             )}
+          </div>
+        )}
+
+        {/* Pagination Controls */}
+        {filtered.length > 0 && (
+          <div className="mt-8 border-t border-white/10 pt-6 flex justify-center">
+            <div className="max-w-2xl w-full">
+              <PaginationControls
+                currentPage={currentPage}
+                totalPages={totalPages}
+                itemsPerPage={itemsPerPage}
+                onPageChange={setCurrentPage}
+                onItemsPerPageChange={(items) => {
+                  setItemsPerPage(items);
+                  setCurrentPage(1);
+                }}
+              />
+            </div>
           </div>
         )}
       </div>

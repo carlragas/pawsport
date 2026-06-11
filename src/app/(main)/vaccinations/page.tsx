@@ -2,6 +2,7 @@
 
 import { useState, useEffect } from "react";
 import { Header } from "@/components/header";
+import { PaginationControls } from "@/components/pagination-controls";
 import { Card } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -44,6 +45,10 @@ export default function VaccinationsPage() {
   const [search, setSearch] = useState("");
   const [statusFilter, setStatusFilter] = useState("All");
   const [userRole, setUserRole] = useState<string | null>(null);
+
+  const [currentPage, setCurrentPage] = useState(1);
+  const [itemsPerPage, setItemsPerPage] = useState(20);
+  const [sortBy, setSortBy] = useState("date_administered_desc");
 
   const [vaccinations, setVaccinations] = useState<any[]>([]);
   const [loading, setLoading] = useState(true);
@@ -211,7 +216,21 @@ export default function VaccinationsPage() {
     
     const computedStatus = getVaccinationStatus(v.expiration_date);
     return matchesSearch && computedStatus === statusFilter;
+  }).sort((a, b) => {
+    switch (sortBy) {
+      case "pet_name_asc": return a.petName.localeCompare(b.petName);
+      case "pet_name_desc": return b.petName.localeCompare(a.petName);
+      case "date_administered_asc": return new Date(a.date_administered || 0).getTime() - new Date(b.date_administered || 0).getTime();
+      case "date_administered_desc": default: return new Date(b.date_administered || 0).getTime() - new Date(a.date_administered || 0).getTime();
+    }
   });
+
+  useEffect(() => {
+    setCurrentPage(1);
+  }, [search, statusFilter, sortBy]);
+
+  const totalPages = Math.ceil(filtered.length / itemsPerPage);
+  const paginatedVaccinations = filtered.slice((currentPage - 1) * itemsPerPage, currentPage * itemsPerPage);
 
   return (
     <>
@@ -245,6 +264,23 @@ export default function VaccinationsPage() {
                 <SelectItem value="Valid">Valid</SelectItem>
                 <SelectItem value="Upcoming Renewal">Upcoming Renewal</SelectItem>
                 <SelectItem value="Overdue">Overdue</SelectItem>
+              </SelectContent>
+            </Select>
+
+            <Select value={sortBy} onValueChange={(val) => setSortBy(val || "date_desc")}>
+              <SelectTrigger className="w-full sm:w-56 h-10 bg-white/5 border-white/10 text-white">
+                <div className="flex-1 text-left truncate">
+                  {sortBy === "date_administered_desc" && "Sort by: Newest Vaccine"}
+                  {sortBy === "date_administered_asc" && "Sort by: Oldest Vaccine"}
+                  {sortBy === "pet_name_asc" && "Sort by: Pet Name A-Z"}
+                  {sortBy === "pet_name_desc" && "Sort by: Pet Name Z-A"}
+                </div>
+              </SelectTrigger>
+              <SelectContent>
+                <SelectItem value="date_administered_desc">Sort by: Newest Vaccine</SelectItem>
+                <SelectItem value="date_administered_asc">Sort by: Oldest Vaccine</SelectItem>
+                <SelectItem value="pet_name_asc">Sort by: Pet Name A-Z</SelectItem>
+                <SelectItem value="pet_name_desc">Sort by: Pet Name Z-A</SelectItem>
               </SelectContent>
             </Select>
           </div>
@@ -358,6 +394,15 @@ export default function VaccinationsPage() {
           )}
         </div>
 
+        <p className="text-sm text-white/50">
+          Showing <span className="font-semibold text-white/90">
+            {filtered.length === 0 ? 0 : (currentPage - 1) * itemsPerPage + 1}
+          </span> - <span className="font-semibold text-white/90">
+            {Math.min(currentPage * itemsPerPage, filtered.length)}
+          </span> of <span className="font-semibold text-white/90">{filtered.length}</span>{" "}
+          record{filtered.length !== 1 ? "s" : ""}
+        </p>
+
         <Card className="bg-white/[0.03] border border-white/[0.06] backdrop-blur-sm overflow-hidden">
           <Table>
             <TableHeader>
@@ -391,12 +436,12 @@ export default function VaccinationsPage() {
                 </TableRow>
               ) : filtered.length === 0 ? (
                 <TableRow>
-                  <TableCell colSpan={5} className="h-32 text-center text-white/50">
-                    No vaccination records found matching your filters.
+                  <TableCell colSpan={7} className="text-center py-10 text-white/50">
+                    No vaccination records found.
                   </TableCell>
                 </TableRow>
               ) : (
-                filtered.map((record) => {
+                paginatedVaccinations.map((record) => {
                 const status = getVaccinationStatus(record.expiration_date);
                 const daysLeft = getDaysUntilExpiry(record.expiration_date);
                 const colors = getStatusColor(status);
@@ -462,6 +507,24 @@ export default function VaccinationsPage() {
             </TableBody>
           </Table>
         </Card>
+
+        {/* Pagination Controls */}
+        {filtered.length > 0 && (
+          <div className="mt-8 border-t border-white/10 pt-6 flex justify-center">
+            <div className="max-w-2xl w-full">
+              <PaginationControls
+                currentPage={currentPage}
+                totalPages={totalPages}
+                itemsPerPage={itemsPerPage}
+                onPageChange={setCurrentPage}
+                onItemsPerPageChange={(items) => {
+                  setItemsPerPage(items);
+                  setCurrentPage(1);
+                }}
+              />
+            </div>
+          </div>
+        )}
       </div>
     </>
   );

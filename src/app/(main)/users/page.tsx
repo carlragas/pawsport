@@ -257,7 +257,12 @@ export default function UsersPage() {
                   <Fragment key={group.title}>
                     <TableRow className="bg-black/20 hover:bg-black/20 border-white/10">
                       <TableCell colSpan={5} className="font-semibold text-white/60 py-3 uppercase text-xs tracking-wider pl-6">
-                        {group.title} ({group.users.length})
+                        <div className="flex items-center gap-2">
+                          {group.title} 
+                          <span className="px-1.5 py-0.5 rounded-full bg-white/10 text-white/80 text-[10px] font-bold">
+                            {group.users.length}
+                          </span>
+                        </div>
                       </TableCell>
                     </TableRow>
                     {group.users.map((user) => (

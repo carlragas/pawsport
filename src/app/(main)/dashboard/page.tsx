@@ -2,6 +2,9 @@
 
 import { useEffect, useState } from "react";
 import { Header } from "@/components/header";
+import { PaginationControls } from "@/components/pagination-controls";
+import { PieChart, Pie, Cell, Tooltip, Legend, ResponsiveContainer, BarChart, Bar, XAxis, YAxis, CartesianGrid, AreaChart, Area } from "recharts";
+import { format, subMonths } from "date-fns";
 import { Card, CardContent } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
 import {
@@ -109,6 +112,11 @@ export default function DashboardPage() {
   const [recentVaccinations, setRecentVaccinations] = useState<any[]>([]);
   const [loading, setLoading] = useState(true);
 
+  const [currentPage, setCurrentPage] = useState(1);
+  const [itemsPerPage, setItemsPerPage] = useState(20);
+  const [petStatusSummary, setPetStatusSummary] = useState<any[]>([]);
+  const [registrationTrends, setRegistrationTrends] = useState<any[]>([]);
+
   useEffect(() => {
     async function fetchDashboardData() {
       const supabase = createClient();
@@ -131,6 +139,52 @@ export default function DashboardPage() {
           .from("pets")
           .select("*", { count: "exact", head: true })
           .eq("species", "Cat");
+
+        const { count: activeCount } = await supabase
+          .from("pets")
+          .select("*", { count: "exact", head: true })
+          .eq("status", "Active");
+          
+        const { count: deceasedCount } = await supabase
+          .from("pets")
+          .select("*", { count: "exact", head: true })
+          .eq("status", "Deceased");
+          
+        const { count: relocatedCount } = await supabase
+          .from("pets")
+          .select("*", { count: "exact", head: true })
+          .eq("status", "Relocated");
+
+        setPetStatusSummary([
+          { name: "Active", count: activeCount || 0 },
+          { name: "Deceased", count: deceasedCount || 0 },
+          { name: "Relocated", count: relocatedCount || 0 },
+        ]);
+
+        // 1.5 Fetch registration trends
+        const { data: petDates } = await supabase
+          .from("pets")
+          .select("created_at");
+        
+        if (petDates) {
+          const trendsData: { name: string; count: number }[] = [];
+          for (let i = 5; i >= 0; i--) {
+            const d = subMonths(new Date(), i);
+            trendsData.push({ name: format(d, "MMM"), count: 0 });
+          }
+
+          petDates.forEach((pet) => {
+            if (pet.created_at) {
+              const d = new Date(pet.created_at);
+              const monthName = format(d, "MMM");
+              const target = trendsData.find((t) => t.name === monthName);
+              if (target) {
+                target.count++;
+              }
+            }
+          });
+          setRegistrationTrends(trendsData);
+        }
 
         const totalPets = petsCount || 0;
         const dogsPerc = totalPets > 0 ? Math.round(((dogsCount || 0) / totalPets) * 100) : 0;
@@ -250,8 +304,7 @@ export default function DashboardPage() {
               )
             )
           `)
-          .order("date_administered", { ascending: false })
-          .limit(5);
+          .order("date_administered", { ascending: false });
 
         const formattedRecent = recentVax?.map((record: any) => ({
           petName: record.pets?.name || "Unknown",
@@ -331,37 +384,161 @@ export default function DashboardPage() {
                   <Syringe size={18} className="text-brand" />
                   Vaccination Status
                 </h2>
-                {vaccinationSummary.map((item) => {
-                  const Icon = item.icon;
-                  return (
-                    <Card
-                      key={item.label}
-                      className="bg-white/[0.03] border border-white/[0.06] hover:border-white/[0.12] hover:bg-white/[0.05] transition-all duration-300 backdrop-blur-sm cursor-pointer group"
-                    >
-                      <CardContent className="p-4 flex items-center justify-between">
-                        <div className="flex items-center gap-3">
-                          <div
-                            className={`${item.bg} w-10 h-10 rounded-lg flex items-center justify-center`}
+                <Card className="bg-white/[0.03] border border-white/[0.06] backdrop-blur-sm flex-1">
+                  <CardContent className="p-4 w-full h-[320px] flex flex-col">
+                    {vaccinationSummary.every((item) => item.count === 0) ? (
+                      <div className="flex-1 flex items-center justify-center text-white/50 text-sm">
+                        No vaccination data available
+                      </div>
+                    ) : (
+                      <ResponsiveContainer width="100%" height="100%">
+                        <PieChart>
+                          <Pie
+                            data={vaccinationSummary}
+                            dataKey="count"
+                            nameKey="label"
+                            cx="65%"
+                            cy="50%"
+                            innerRadius={75}
+                            outerRadius={105}
+                            paddingAngle={5}
+                            stroke="none"
                           >
-                            <Icon size={18} className={item.color} />
-                          </div>
-                          <div>
-                            <p className="text-sm font-medium text-white/90">
-                              {item.label}
-                            </p>
-                            <p className="text-2xl font-bold text-white">
-                              {item.count}
-                            </p>
-                          </div>
-                        </div>
-                        <ArrowUpRight
-                          size={18}
-                          className="text-muted-foreground group-hover:text-brand transition-colors"
+                            {vaccinationSummary.map((entry, index) => (
+                              <Cell
+                                key={`cell-${index}`}
+                                fill={
+                                  entry.label === "Fully Vaccinated"
+                                    ? "#10b981"
+                                    : entry.label === "Upcoming Renewal"
+                                    ? "#0ea5e9"
+                                    : "#ef4444"
+                                }
+                              />
+                            ))}
+                          </Pie>
+                          <Tooltip
+                            contentStyle={{
+                              backgroundColor: "#05160a",
+                              borderColor: "rgba(255,255,255,0.1)",
+                              borderRadius: "8px",
+                              color: "#fff",
+                            }}
+                            itemStyle={{ color: "#fff", fontWeight: 500 }}
+                          />
+                          <Legend
+                            layout="vertical"
+                            verticalAlign="middle"
+                            align="left"
+                            content={({ payload }) => (
+                              <div className="flex flex-col gap-6 pl-4">
+                                {payload?.map((entry: any, index: number) => {
+                                  const item = vaccinationSummary.find((i) => i.label === entry.value);
+                                  return (
+                                    <div key={`item-${index}`} className="flex items-start gap-4">
+                                      <div
+                                        className="w-3.5 h-3.5 rounded-full shrink-0 mt-1"
+                                        style={{ backgroundColor: entry.color, boxShadow: `0 0 10px ${entry.color}40` }}
+                                      />
+                                      <div className="flex flex-col">
+                                        <span className="text-white/60 text-[13px] font-medium tracking-wide uppercase">
+                                          {entry.value}
+                                        </span>
+                                        <span className="text-white text-2xl font-bold leading-tight mt-0.5">
+                                          {item?.count || 0}
+                                        </span>
+                                      </div>
+                                    </div>
+                                  );
+                                })}
+                              </div>
+                            )}
+                          />
+                        </PieChart>
+                      </ResponsiveContainer>
+                    )}
+                  </CardContent>
+                </Card>
+
+                <h2 className="text-base font-semibold text-white/90 flex items-center gap-2 mt-2">
+                  <PawPrint size={18} className="text-brand" />
+                  Pet Statuses
+                </h2>
+                <Card className="bg-white/[0.03] border border-white/[0.06] backdrop-blur-sm flex-1">
+                  <CardContent className="p-4 w-full h-[220px] flex flex-col">
+                    {petStatusSummary.every((item) => item.count === 0) ? (
+                      <div className="flex-1 flex items-center justify-center text-white/50 text-sm">
+                        No pet status data available
+                      </div>
+                    ) : (
+                      <ResponsiveContainer width="100%" height="100%">
+                        <BarChart
+                          data={petStatusSummary}
+                          layout="vertical"
+                          margin={{ top: 10, right: 30, left: 0, bottom: 0 }}
+                        >
+                          <CartesianGrid strokeDasharray="3 3" stroke="rgba(255,255,255,0.05)" horizontal={false} />
+                          <XAxis type="number" stroke="rgba(255,255,255,0.3)" fontSize={12} tickLine={false} axisLine={false} allowDecimals={false} hide />
+                          <YAxis dataKey="name" type="category" stroke="rgba(255,255,255,0.6)" fontSize={12} tickLine={false} axisLine={false} width={80} />
+                          <Tooltip
+                            cursor={{ fill: "rgba(255,255,255,0.02)" }}
+                            contentStyle={{
+                              backgroundColor: "#05160a",
+                              borderColor: "rgba(255,255,255,0.1)",
+                              borderRadius: "8px",
+                              color: "#fff",
+                            }}
+                            itemStyle={{ color: "#fff", fontWeight: 500 }}
+                          />
+                          <Bar dataKey="count" radius={[0, 4, 4, 0]} barSize={24}>
+                            {petStatusSummary.map((entry, index) => (
+                              <Cell 
+                                key={`cell-${index}`} 
+                                fill={
+                                  entry.name === "Active" ? "#10b981" : 
+                                  entry.name === "Deceased" ? "#6b7280" : 
+                                  "#f59e0b"
+                                } 
+                              />
+                            ))}
+                          </Bar>
+                        </BarChart>
+                      </ResponsiveContainer>
+                    )}
+                  </CardContent>
+                </Card>
+
+                <h2 className="text-base font-semibold text-white/90 flex items-center gap-2 mt-2">
+                  <TrendingUp size={18} className="text-medical-blue" />
+                  Registration Trends
+                </h2>
+                <Card className="bg-white/[0.03] border border-white/[0.06] backdrop-blur-sm flex-1">
+                  <CardContent className="p-4 w-full h-[220px] flex flex-col">
+                    <ResponsiveContainer width="100%" height="100%">
+                      <AreaChart data={registrationTrends} margin={{ top: 10, right: 10, left: -25, bottom: 0 }}>
+                        <defs>
+                          <linearGradient id="colorCount" x1="0" y1="0" x2="0" y2="1">
+                            <stop offset="5%" stopColor="#0ea5e9" stopOpacity={0.3} />
+                            <stop offset="95%" stopColor="#0ea5e9" stopOpacity={0} />
+                          </linearGradient>
+                        </defs>
+                        <CartesianGrid strokeDasharray="3 3" stroke="rgba(255,255,255,0.05)" vertical={false} />
+                        <XAxis dataKey="name" stroke="rgba(255,255,255,0.3)" fontSize={12} tickLine={false} axisLine={false} />
+                        <YAxis stroke="rgba(255,255,255,0.3)" fontSize={12} tickLine={false} axisLine={false} allowDecimals={false} />
+                        <Tooltip
+                          contentStyle={{
+                            backgroundColor: "#05160a",
+                            borderColor: "rgba(255,255,255,0.1)",
+                            borderRadius: "8px",
+                            color: "#fff",
+                          }}
+                          itemStyle={{ color: "#fff", fontWeight: 500 }}
                         />
-                      </CardContent>
-                    </Card>
-                  );
-                })}
+                        <Area type="monotone" dataKey="count" stroke="#0ea5e9" strokeWidth={2} fillOpacity={1} fill="url(#colorCount)" />
+                      </AreaChart>
+                    </ResponsiveContainer>
+                  </CardContent>
+                </Card>
               </div>
 
               {/* Recent Vaccination Records Table */}
@@ -371,103 +548,123 @@ export default function DashboardPage() {
                   Recent Vaccination Records
                 </h2>
                 <Card className="bg-white/[0.03] border border-white/[0.06] backdrop-blur-sm overflow-hidden">
-                  <Table>
-                    <TableHeader>
-                      <TableRow className="border-white/10 hover:bg-white/5">
-                        <TableHead className="text-white/70 font-semibold text-xs uppercase tracking-wider pl-6">
-                          Pet
-                        </TableHead>
-                        <TableHead className="text-white/70 font-semibold text-xs uppercase tracking-wider">
-                          Owner
-                        </TableHead>
-                        <TableHead className="text-white/70 font-semibold text-xs uppercase tracking-wider">
-                          Vaccine
-                        </TableHead>
-                        <TableHead className="text-white/70 font-semibold text-xs uppercase tracking-wider">
-                          Expiry
-                        </TableHead>
-                        <TableHead className="text-white/70 font-semibold text-xs uppercase tracking-wider">
-                          Status
-                        </TableHead>
-                      </TableRow>
-                    </TableHeader>
-                    <TableBody>
-                      {recentVaccinations.length === 0 ? (
-                        <TableRow>
-                          <TableCell colSpan={5} className="text-center py-8 text-white/50">
-                            No recent vaccination records.
-                          </TableCell>
+                  <CardContent className="p-0">
+                    <Table>
+                      <TableHeader>
+                        <TableRow className="border-white/10 hover:bg-transparent">
+                          <TableHead className="text-white/70 font-semibold text-xs uppercase tracking-wider pl-6">
+                            Pet
+                          </TableHead>
+                          <TableHead className="text-white/70 font-semibold text-xs uppercase tracking-wider">
+                            Owner
+                          </TableHead>
+                          <TableHead className="text-white/70 font-semibold text-xs uppercase tracking-wider">
+                            Vaccine
+                          </TableHead>
+                          <TableHead className="text-white/70 font-semibold text-xs uppercase tracking-wider">
+                            Expiry
+                          </TableHead>
+                          <TableHead className="text-white/70 font-semibold text-xs uppercase tracking-wider">
+                            Status
+                          </TableHead>
                         </TableRow>
-                      ) : (
-                        recentVaccinations.map((record, i) => {
-                          const status = getVaccinationStatus(record.expirationDate);
-                          const daysLeft = getDaysUntilExpiry(record.expirationDate);
-                          return (
-                            <TableRow
-                              key={i}
-                              className="border-white/5 hover:bg-white/5 transition-colors"
-                            >
-                              <TableCell className="pl-6">
-                                <div className="flex items-center gap-2">
-                                  <div
-                                    className={`w-7 h-7 rounded-full flex items-center justify-center border ${
-                                      record.species === "Dog"
-                                        ? "bg-amber-500/10 text-amber-600 dark:text-amber-400 border-amber-500/20"
-                                        : "bg-purple-500/10 text-purple-600 dark:text-purple-400 border-purple-500/20"
-                                    }`}
-                                  >
-                                    {record.species === "Dog" ? (
-                                      <Dog size={14} />
-                                    ) : (
-                                      <Cat size={14} />
-                                    )}
+                      </TableHeader>
+                      <TableBody>
+                        {recentVaccinations.length === 0 ? (
+                          <TableRow>
+                            <TableCell colSpan={5} className="text-center py-8 text-white/50">
+                              No recent vaccination records found.
+                            </TableCell>
+                          </TableRow>
+                        ) : (
+                          recentVaccinations.slice((currentPage - 1) * itemsPerPage, currentPage * itemsPerPage).map((record: any, i: number) => {
+                            const status = getVaccinationStatus(record.expirationDate);
+                            const daysLeft = getDaysUntilExpiry(record.expirationDate);
+                            return (
+                              <TableRow
+                                key={i}
+                                className="border-white/5 hover:bg-white/5 transition-colors"
+                              >
+                                <TableCell className="pl-6">
+                                  <div className="flex items-center gap-2">
+                                    <div
+                                      className={`w-7 h-7 rounded-full flex items-center justify-center border ${
+                                        record.species === "Dog"
+                                          ? "bg-amber-500/10 text-amber-600 dark:text-amber-400 border-amber-500/20"
+                                          : "bg-purple-500/10 text-purple-600 dark:text-purple-400 border-purple-500/20"
+                                      }`}
+                                    >
+                                      {record.species === "Dog" ? (
+                                        <Dog size={14} />
+                                      ) : (
+                                        <Cat size={14} />
+                                      )}
+                                    </div>
+                                    <div>
+                                      <p className="text-sm font-medium text-white/90">
+                                        {record.petName}
+                                      </p>
+                                      <p className="text-[11px] text-white/50">
+                                        {record.species}
+                                      </p>
+                                    </div>
                                   </div>
+                                </TableCell>
+                                <TableCell className="text-sm text-white/80">
+                                  {record.owner}
+                                </TableCell>
+                                <TableCell className="text-sm text-white/80">
+                                  {record.vaccine}
+                                </TableCell>
+                                <TableCell>
                                   <div>
-                                    <p className="text-sm font-medium text-white/90">
-                                      {record.petName}
+                                    <p className="text-sm text-white/80">
+                                      {formatDate(record.expirationDate)}
                                     </p>
-                                    <p className="text-[11px] text-white/50">
-                                      {record.species}
+                                    <p
+                                      className={`text-[11px] ${
+                                        daysLeft < 0
+                                          ? "text-destructive"
+                                          : daysLeft <= 30
+                                          ? "text-medical-blue"
+                                          : "text-muted-foreground"
+                                      }`}
+                                    >
+                                      {daysLeft < 0
+                                        ? `${Math.abs(daysLeft)} days overdue`
+                                        : `${daysLeft} days left`}
                                     </p>
                                   </div>
-                                </div>
-                              </TableCell>
-                              <TableCell className="text-sm text-white/80">
-                                {record.owner}
-                              </TableCell>
-                              <TableCell className="text-sm text-white/80">
-                                {record.vaccine}
-                              </TableCell>
-                              <TableCell>
-                                <div>
-                                  <p className="text-sm text-white/80">
-                                    {formatDate(record.expirationDate)}
-                                  </p>
-                                  <p
-                                    className={`text-[11px] ${
-                                      daysLeft < 0
-                                        ? "text-destructive"
-                                        : daysLeft <= 30
-                                        ? "text-medical-blue"
-                                        : "text-muted-foreground"
-                                    }`}
-                                  >
-                                    {daysLeft < 0
-                                      ? `${Math.abs(daysLeft)} days overdue`
-                                      : `${daysLeft} days left`}
-                                  </p>
-                                </div>
-                              </TableCell>
-                              <TableCell>
-                                <StatusBadge status={status} />
-                              </TableCell>
-                            </TableRow>
-                          );
-                        })
-                      )}
-                    </TableBody>
-                  </Table>
+                                </TableCell>
+                                <TableCell>
+                                  <StatusBadge status={status} />
+                                </TableCell>
+                              </TableRow>
+                            );
+                          })
+                        )}
+                      </TableBody>
+                    </Table>
+                  </CardContent>
                 </Card>
+
+                {/* Pagination Controls */}
+                {recentVaccinations.length > 0 && (
+                  <div className="mt-8 border-t border-white/10 pt-6 flex justify-center">
+                    <div className="max-w-2xl w-full">
+                      <PaginationControls
+                        currentPage={currentPage}
+                        totalPages={Math.ceil(recentVaccinations.length / itemsPerPage)}
+                        itemsPerPage={itemsPerPage}
+                        onPageChange={setCurrentPage}
+                        onItemsPerPageChange={(items) => {
+                          setItemsPerPage(items);
+                          setCurrentPage(1);
+                        }}
+                      />
+                    </div>
+                  </div>
+                )}
               </div>
             </div>
           </>
