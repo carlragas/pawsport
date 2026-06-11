@@ -21,7 +21,7 @@ import {
   SelectTrigger,
   SelectValue,
 } from "@/components/ui/select";
-import { Search, Syringe, Plus, Clock, FileText } from "lucide-react";
+import { Search, Syringe, Plus, Clock, FileText, Loader2 } from "lucide-react";
 import {
   getVaccinationStatus,
   getDaysUntilExpiry,
@@ -30,73 +30,68 @@ import {
 } from "@/lib/vaccination-utils";
 import { createClient } from "@/utils/supabase/client";
 
-// Demo data
-const demoVaccines = [
-  {
-    id: "v1",
-    petName: "Bantay",
-    householdName: "Juan Garcia",
-    vaccine_type: "Anti-Rabies",
-    date_administered: "2026-05-15",
-    expiration_date: "2027-05-15",
-    administered_by: "CAR-F001",
-  },
-  {
-    id: "v2",
-    petName: "Mingming",
-    householdName: "Maria Santos",
-    vaccine_type: "Anti-Rabies",
-    date_administered: "2026-04-01",
-    expiration_date: "2026-06-20", // Expiring soon
-    administered_by: "Dr. Reyes (PWS-A001)",
-  },
-  {
-    id: "v3",
-    petName: "Brownie",
-    householdName: "Pedro Reyes",
-    vaccine_type: "Anti-Rabies",
-    date_administered: "2025-12-10",
-    expiration_date: "2026-06-10", // Overdue
-    administered_by: "CAR-F002",
-  },
-  {
-    id: "v4",
-    petName: "Muning",
-    householdName: "Ana Cruz",
-    vaccine_type: "Anti-Rabies",
-    date_administered: "2025-10-05",
-    expiration_date: "2026-04-05", // Overdue
-    administered_by: "CAR-F001",
-  },
-  {
-    id: "v5",
-    petName: "Tagpi",
-    householdName: "Ricardo Mendoza",
-    vaccine_type: "Anti-Rabies",
-    date_administered: "2026-03-20",
-    expiration_date: "2026-09-20",
-    administered_by: "CAR-F003",
-  },
-];
+// Replaced demo data with real Supabase data fetching
 
 export default function VaccinationsPage() {
   const [search, setSearch] = useState("");
   const [statusFilter, setStatusFilter] = useState("All");
   const [userRole, setUserRole] = useState<string | null>(null);
 
+  const [vaccinations, setVaccinations] = useState<any[]>([]);
+  const [loading, setLoading] = useState(true);
+
   useEffect(() => {
-    const fetchRole = async () => {
+    const fetchData = async () => {
+      setLoading(true);
       const supabase = createClient();
+      
+      // Fetch user role
       const { data: { user } } = await supabase.auth.getUser();
       if (user) {
-        const { data } = await supabase.from("profiles").select("role").eq("id", user.id).single();
-        if (data) setUserRole(data.role);
+        const { data: roleData } = await supabase.from("profiles").select("role").eq("id", user.id).single();
+        if (roleData) setUserRole(roleData.role);
       }
+
+      // Fetch vaccinations joined with pets and households
+      const { data: vacData, error } = await supabase
+        .from('vaccination_records')
+        .select(`
+          id,
+          vaccine_type,
+          date_administered,
+          expiration_date,
+          administered_by,
+          pets (
+            name,
+            households (
+              head_of_family
+            )
+          )
+        `)
+        .order('date_administered', { ascending: false });
+
+      if (vacData && !error) {
+        const formatted = vacData.map((record: any) => ({
+          id: record.id,
+          petName: record.pets?.name || "Unknown Pet",
+          householdName: record.pets?.households?.head_of_family || "Unknown Household",
+          vaccine_type: record.vaccine_type,
+          date_administered: record.date_administered,
+          expiration_date: record.expiration_date,
+          administered_by: record.administered_by || "Unknown"
+        }));
+        setVaccinations(formatted);
+      } else {
+        console.error("Error fetching vaccinations:", error);
+      }
+      
+      setLoading(false);
     };
-    fetchRole();
+
+    fetchData();
   }, []);
 
-  const filtered = demoVaccines.filter((v) => {
+  const filtered = vaccinations.filter((v) => {
     const matchesSearch =
       v.petName.toLowerCase().includes(search.toLowerCase()) ||
       v.householdName.toLowerCase().includes(search.toLowerCase());
@@ -171,7 +166,23 @@ export default function VaccinationsPage() {
               </TableRow>
             </TableHeader>
             <TableBody>
-              {filtered.map((record) => {
+              {loading ? (
+                <TableRow>
+                  <TableCell colSpan={5} className="h-32 text-center">
+                    <div className="flex flex-col items-center justify-center gap-2 text-white/50">
+                      <Loader2 size={24} className="animate-spin text-brand" />
+                      <p>Loading records...</p>
+                    </div>
+                  </TableCell>
+                </TableRow>
+              ) : filtered.length === 0 ? (
+                <TableRow>
+                  <TableCell colSpan={5} className="h-32 text-center text-white/50">
+                    No vaccination records found matching your filters.
+                  </TableCell>
+                </TableRow>
+              ) : (
+                filtered.map((record) => {
                 const status = getVaccinationStatus(record.expiration_date);
                 const daysLeft = getDaysUntilExpiry(record.expiration_date);
                 const colors = getStatusColor(status);
@@ -221,7 +232,7 @@ export default function VaccinationsPage() {
                     </TableCell>
                   </TableRow>
                 );
-              })}
+              }))}
             </TableBody>
           </Table>
         </Card>
