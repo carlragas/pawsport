@@ -792,14 +792,16 @@ export default function PetsPage() {
                       </TableCell>
                       <TableCell className="text-right pr-6">
                         <div className="flex items-center justify-end gap-1">
-                          <Button
-                            variant="ghost"
-                            size="icon"
-                            onClick={() => handleEditOpen(pet)}
-                            className="h-8 w-8 text-white/50 hover:text-brand hover:bg-brand/10"
-                          >
-                            <Edit size={15} />
-                          </Button>
+                          {userRole !== "Member" && (
+                            <Button
+                              variant="ghost"
+                              size="icon"
+                              onClick={() => handleEditOpen(pet)}
+                              className="h-8 w-8 text-white/50 hover:text-brand hover:bg-brand/10"
+                            >
+                              <Edit size={15} />
+                            </Button>
+                          )}
                           <Link href={`/vaccinations?pet=${pet.id}`}>
                             <Button
                               variant="ghost"
@@ -975,15 +977,17 @@ export default function PetsPage() {
                           Vaccines
                         </Button>
                       </Link>
-                      <Button
-                        variant="outline"
-                        size="sm"
-                        onClick={() => handleEditOpen(pet)}
-                        className="text-xs text-white/60 border-white/10 hover:border-white/20 hover:text-white hover:bg-white/5 transition-all"
-                      >
-                        <Edit size={13} className="mr-1.5" />
-                        Edit
-                      </Button>
+                      {userRole !== "Member" && (
+                        <Button
+                          variant="outline"
+                          size="sm"
+                          onClick={() => handleEditOpen(pet)}
+                          className="text-xs text-white/60 border-white/10 hover:border-white/20 hover:text-white hover:bg-white/5 transition-all"
+                        >
+                          <Edit size={13} className="mr-1.5" />
+                          Edit
+                        </Button>
+                      )}
                     </div>
                   </div>
                 </Card>

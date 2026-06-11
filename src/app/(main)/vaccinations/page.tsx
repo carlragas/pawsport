@@ -444,12 +444,16 @@ export default function VaccinationsPage() {
                     </TableCell>
                     <TableCell className="text-right pr-6">
                       <div className="flex items-center justify-end gap-1">
-                        <Button variant="ghost" size="icon" onClick={() => handleEditClick(record)} className="text-white/50 hover:text-brand hover:bg-brand/10">
-                          <Edit size={16} />
-                        </Button>
-                        <Button variant="ghost" size="icon" onClick={() => handleDelete(record.id)} className="text-white/50 hover:text-destructive hover:bg-destructive/10">
-                          <Trash2 size={16} />
-                        </Button>
+                        {userRole !== "Member" && (
+                          <>
+                            <Button variant="ghost" size="icon" onClick={() => handleEditClick(record)} className="text-white/50 hover:text-brand hover:bg-brand/10">
+                              <Edit size={16} />
+                            </Button>
+                            <Button variant="ghost" size="icon" onClick={() => handleDelete(record.id)} className="text-white/50 hover:text-destructive hover:bg-destructive/10">
+                              <Trash2 size={16} />
+                            </Button>
+                          </>
+                        )}
                       </div>
                     </TableCell>
                   </TableRow>

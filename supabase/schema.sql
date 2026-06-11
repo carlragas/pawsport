@@ -107,13 +107,23 @@ CREATE POLICY "Admins can insert profiles"
     )
   );
 
--- Households: Staff view all, Members view their own
-CREATE POLICY "Staff view all households, Members view own"
+-- Profiles: Users can update their own profile
+CREATE POLICY "Users can update own profile"
+  ON profiles FOR UPDATE
+  USING (auth.uid() = id);
+
+-- Profiles: Users can delete their own profile
+CREATE POLICY "Users can delete own profile"
+  ON profiles FOR DELETE
+  USING (auth.uid() = id);
+
+-- Households: All active users can view
+CREATE POLICY "All active users can view households"
   ON households FOR SELECT
   USING (
     EXISTS (
       SELECT 1 FROM profiles p 
-      WHERE p.id = auth.uid() AND p.account_status = 'Active' AND (p.role IN ('Admin', 'Encoder') OR p.profile_id = households.id)
+      WHERE p.id = auth.uid() AND p.account_status = 'Active'
     )
   );
 
@@ -152,13 +162,13 @@ CREATE POLICY "Users can update own household"
   ON households FOR UPDATE
   USING ( email_address = auth.jwt()->>'email' );
 
--- Pets: Staff view all, Members view own pets
-CREATE POLICY "Staff view all pets, Members view own pets"
+-- Pets: All active users can view
+CREATE POLICY "All active users can view pets"
   ON pets FOR SELECT
   USING (
     EXISTS (
       SELECT 1 FROM profiles p
-      WHERE p.id = auth.uid() AND p.account_status = 'Active' AND (p.role IN ('Admin', 'Encoder') OR p.profile_id = pets.household_id)
+      WHERE p.id = auth.uid() AND p.account_status = 'Active'
     )
   );
 
@@ -192,14 +202,13 @@ CREATE POLICY "Admins can delete pets"
     )
   );
 
--- Vaccinations: Staff view all, Members view own pets' vaccinations
-CREATE POLICY "Staff view all vaccines, Members view own"
+-- Vaccination Records: All active users can view
+CREATE POLICY "All active users can view vaccination records"
   ON vaccination_records FOR SELECT
   USING (
     EXISTS (
       SELECT 1 FROM profiles p
-      JOIN pets ON pets.id = vaccination_records.pet_id
-      WHERE p.id = auth.uid() AND p.account_status = 'Active' AND (p.role IN ('Admin', 'Encoder') OR p.profile_id = pets.household_id)
+      WHERE p.id = auth.uid() AND p.account_status = 'Active'
     )
   );
 

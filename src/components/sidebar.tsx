@@ -185,12 +185,12 @@ export function Sidebar() {
           {loading ? (
             <div className="h-10 bg-white/5 animate-pulse rounded-lg" />
           ) : profile ? (
-            <div className="flex items-center gap-3">
-              <div className="w-9 h-9 rounded-full bg-white/5 border border-white/10 flex items-center justify-center shrink-0">
-                <Shield size={16} className="text-brand-light" />
+            <Link href="/profile" className="flex items-center gap-3 p-2 -mx-2 rounded-lg hover:bg-white/5 transition-colors cursor-pointer group">
+              <div className="w-9 h-9 rounded-full bg-white/5 border border-white/10 flex items-center justify-center shrink-0 group-hover:bg-white/10 transition-colors">
+                <Shield size={16} className="text-brand-light group-hover:text-brand transition-colors" />
               </div>
               <div className="flex-1 min-w-0">
-                <p className="text-sm font-medium text-white truncate">
+                <p className="text-sm font-medium text-white truncate group-hover:text-brand-light transition-colors">
                   {profile.full_name}
                 </p>
                 <div className="flex items-center gap-1.5">
@@ -209,7 +209,7 @@ export function Sidebar() {
                   </span>
                 </div>
               </div>
-            </div>
+            </Link>
           ) : (
             <div className="text-xs text-white/50 text-center py-2">Profile Error</div>
           )}
