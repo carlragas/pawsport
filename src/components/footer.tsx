@@ -18,7 +18,7 @@ export function Footer() {
           </div>
           <div>
             <h3 className="text-white/90 font-bold tracking-widest uppercase text-sm">PAWSPORT</h3>
-            <p className="text-white/40 text-[11px] mt-0.5">Carmona Pet Care System &copy; {new Date().getFullYear()}</p>
+            <p className="text-white/40 text-[11px] mt-0.5">Carmona Household Pet Care &copy; {new Date().getFullYear()}</p>
           </div>
         </div>
 

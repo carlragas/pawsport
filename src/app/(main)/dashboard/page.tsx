@@ -312,6 +312,8 @@ export default function DashboardPage() {
             vaccine_type,
             date_administered,
             expiration_date,
+            status,
+            scheduled_date,
             pets (
               name,
               species,
@@ -329,6 +331,8 @@ export default function DashboardPage() {
           vaccine: record.vaccine_type,
           dateAdministered: record.date_administered,
           expirationDate: record.expiration_date,
+          status: record.status,
+          scheduledDate: record.scheduled_date,
         })) || [];
 
         setRecentVaccinations(formattedRecent);
@@ -616,7 +620,7 @@ export default function DashboardPage() {
                           </TableRow>
                         ) : (
                           recentVaccinations.slice((currentPage - 1) * itemsPerPage, currentPage * itemsPerPage).map((record: any, i: number) => {
-                            const status = getVaccinationStatus(record.expirationDate);
+                            const status = (record.status === "Scheduled" || record.status === "Pending Approval") ? record.status : getVaccinationStatus(record.expirationDate);
                             const daysLeft = getDaysUntilExpiry(record.expirationDate);
                             return (
                               <TableRow
@@ -656,22 +660,30 @@ export default function DashboardPage() {
                                 </TableCell>
                                 <TableCell>
                                   <div>
-                                    <p className="text-sm text-white/80">
-                                      {formatDate(record.expirationDate)}
-                                    </p>
-                                    <p
-                                      className={`text-[11px] ${
-                                        daysLeft < 0
-                                          ? "text-destructive"
-                                          : daysLeft <= 30
-                                          ? "text-medical-blue"
-                                          : "text-muted-foreground"
-                                      }`}
-                                    >
-                                      {daysLeft < 0
-                                        ? `${Math.abs(daysLeft)} days overdue`
-                                        : `${daysLeft} days left`}
-                                    </p>
+                                    {status === "Scheduled" || status === "Pending Approval" ? (
+                                      <p className="text-sm text-white/80">
+                                        {status === "Scheduled" && record.scheduledDate ? `Scheduled: ${formatDate(record.scheduledDate)}` : "Pending Approval"}
+                                      </p>
+                                    ) : (
+                                      <>
+                                        <p className="text-sm text-white/80">
+                                          {formatDate(record.expirationDate)}
+                                        </p>
+                                        <p
+                                          className={`text-[11px] ${
+                                            daysLeft < 0
+                                              ? "text-destructive"
+                                              : daysLeft <= 30
+                                              ? "text-medical-blue"
+                                              : "text-muted-foreground"
+                                          }`}
+                                        >
+                                          {daysLeft < 0
+                                            ? `${Math.abs(daysLeft)} days overdue`
+                                            : `${daysLeft} days left`}
+                                        </p>
+                                      </>
+                                    )}
                                   </div>
                                 </TableCell>
                                 <TableCell>

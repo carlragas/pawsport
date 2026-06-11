@@ -2,6 +2,7 @@
 
 import { useEffect, useState } from "react";
 import Link from "next/link";
+import { toast } from "sonner";
 import { Header } from "@/components/header";
 import { PaginationControls } from "@/components/pagination-controls";
 import { Card, CardContent } from "@/components/ui/card";
@@ -139,8 +140,10 @@ export default function HouseholdsPage() {
       setDialogOpen(false);
       setFormData({ head_of_family: "", address: "", contact_number: "", email_address: "" });
       fetchHouseholds();
-    } catch (err) {
+      toast.success("Household registered successfully");
+    } catch (err: any) {
       console.error("Error creating household:", err);
+      toast.error("Failed to register household: " + (err.message || "Unknown error"));
     } finally {
       setSubmitting(false);
     }
@@ -155,8 +158,10 @@ export default function HouseholdsPage() {
       setDeleteDialogOpen(false);
       setDeleteTarget(null);
       fetchHouseholds();
-    } catch (err) {
+      toast.success("Household deleted successfully");
+    } catch (err: any) {
       console.error("Error deleting household:", err);
+      toast.error("Failed to delete household: " + (err.message || "Unknown error"));
     } finally {
       setIsDeleting(false);
     }

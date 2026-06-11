@@ -2,6 +2,7 @@
 
 import { useEffect, useState } from "react";
 import { useRouter } from "next/navigation";
+import { toast } from "sonner";
 import { Header } from "@/components/header";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
@@ -134,9 +135,11 @@ export default function ProfilePage() {
         address: editForm.address,
       }));
       setEditing(false);
+      toast.success("Profile saved successfully");
     } catch (err: any) {
       console.error("Error saving profile:", err);
       setErrorMsg(err.message || "Failed to save changes.");
+      toast.error("Failed to save profile: " + (err.message || "Unknown error"));
     } finally {
       setSaving(false);
     }
@@ -156,10 +159,12 @@ export default function ProfilePage() {
 
       // Sign out the user after deletion
       await supabase.auth.signOut();
+      toast.success("Account deleted successfully");
       router.push("/");
     } catch (err: any) {
       console.error("Error deleting account:", err);
       setErrorMsg(err.message || "Failed to delete account.");
+      toast.error("Failed to delete account: " + (err.message || "Unknown error"));
       setDeleting(false);
     }
   };

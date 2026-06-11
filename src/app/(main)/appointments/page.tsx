@@ -162,7 +162,7 @@ export default function AppointmentsPage() {
     e.preventDefault();
     setSubmitting(true);
     try {
-      const status = vaxForm.is_vaccinated_already === "yes" ? "Pending Approval" : "Scheduled";
+      const status = "Pending Approval";
       
       const { error } = await supabase.from("vaccination_records").insert({
         pet_id: vaxForm.pet_id,

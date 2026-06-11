@@ -106,8 +106,10 @@ export default function UsersPage() {
       setUsers((prev) =>
         prev.map((u) => (u.id === userId ? { ...u, ...data } : u))
       );
-    } catch (err) {
+      toast.success("User role updated successfully");
+    } catch (err: any) {
       console.error("Error updating role:", err);
+      toast.error("Failed to update user role: " + (err.message || "Unknown error"));
     } finally {
       setUpdating(null);
     }
@@ -127,8 +129,10 @@ export default function UsersPage() {
           u.id === userId ? { ...u, account_status: newStatus } : u
         )
       );
-    } catch (err) {
+      toast.success(`User status updated to ${newStatus}`);
+    } catch (err: any) {
       console.error("Error updating status:", err);
+      toast.error("Failed to update status: " + (err.message || "Unknown error"));
     } finally {
       setUpdating(null);
     }

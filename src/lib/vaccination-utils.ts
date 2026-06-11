@@ -7,7 +7,9 @@ import type { VaccinationStatus } from "@/types/database";
  * - "Upcoming Renewal": expiration_date is within the next 30 days
  * - "Valid": expiration_date is more than 30 days away
  */
-export function getVaccinationStatus(expirationDate: string): VaccinationStatus {
+export function getVaccinationStatus(expirationDate: string | null): VaccinationStatus {
+  if (!expirationDate) return "No Record";
+  
   const today = new Date();
   const expiry = parseISO(expirationDate);
   const daysUntilExpiry = differenceInDays(expiry, today);
@@ -25,7 +27,8 @@ export function getVaccinationStatus(expirationDate: string): VaccinationStatus 
  * Returns the number of days until (or since) a vaccine expires.
  * Negative values mean overdue by that many days.
  */
-export function getDaysUntilExpiry(expirationDate: string): number {
+export function getDaysUntilExpiry(expirationDate: string | null): number {
+  if (!expirationDate) return 9999;
   const today = new Date();
   const expiry = parseISO(expirationDate);
   return differenceInDays(expiry, today);
@@ -34,7 +37,8 @@ export function getDaysUntilExpiry(expirationDate: string): number {
 /**
  * Format a date string for display (e.g., "Jun 8, 2026")
  */
-export function formatDate(dateStr: string): string {
+export function formatDate(dateStr: string | null): string {
+  if (!dateStr) return "N/A";
   return format(parseISO(dateStr), "MMM d, yyyy");
 }
 
@@ -65,7 +69,20 @@ export function getStatusColor(status: VaccinationStatus): {
         text: "text-destructive",
         border: "border-destructive/20",
       };
+    case "Scheduled":
+      return {
+        bg: "bg-brand/10",
+        text: "text-brand",
+        border: "border-brand/20",
+      };
+    case "Pending Approval":
+      return {
+        bg: "bg-amber-500/10",
+        text: "text-amber-500",
+        border: "border-amber-500/20",
+      };
     case "No Record":
+    default:
       return {
         bg: "bg-white/10",
         text: "text-white/50",

@@ -59,4 +59,4 @@ export interface HouseholdWithPets extends Household {
 }
 
 // Vaccination status types
-export type VaccinationStatus = "Valid" | "Upcoming Renewal" | "Overdue" | "No Record";
+export type VaccinationStatus = "Valid" | "Upcoming Renewal" | "Overdue" | "No Record" | "Scheduled" | "Pending Approval";

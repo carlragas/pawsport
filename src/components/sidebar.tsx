@@ -124,7 +124,7 @@ export function Sidebar() {
                 PAWSPORT
               </h1>
               <p className="text-[11px] text-white/50 leading-tight">
-                Carmona Pet Care
+                Carmona Household Pet Care
               </p>
             </div>
           </div>

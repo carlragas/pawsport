@@ -2,6 +2,7 @@
 
 import { useEffect, useState, useRef } from "react";
 import Link from "next/link";
+import { toast } from "sonner";
 import { cn } from "@/lib/utils";
 import { Header } from "@/components/header";
 import { Card } from "@/components/ui/card";
@@ -89,14 +90,22 @@ function DraggableVaccineList({ vaccines }: { vaccines: any[] }) {
       onMouseMove={handleMouseMove}
     >
       {vaccines.map((vax: any) => {
-        const vaxStatus = getVaccinationStatus(vax.expiration_date);
+        const vaxStatus = vax.status === "Scheduled" || vax.status === "Pending Approval" ? vax.status : getVaccinationStatus(vax.expiration_date);
         return (
           <div key={vax.id} className="flex-shrink-0 bg-white/[0.04] border border-white/10 rounded px-2 py-1.5 snap-start min-w-[140px] flex flex-col gap-1 select-none">
             <div className="flex justify-between items-center gap-2 pointer-events-none">
               <span className="block text-white/80 truncate font-medium text-[10px] flex-1">{vax.vaccine_type}</span>
               <StatusBadge status={vaxStatus} />
             </div>
-            <span className="block text-white/40 text-[9px] pointer-events-none">Exp: {new Date(vax.expiration_date).toLocaleDateString()}</span>
+            {vax.status === "Scheduled" && vax.scheduled_date ? (
+              <span className="block text-white/40 text-[9px] pointer-events-none">Scheduled: {new Date(vax.scheduled_date).toLocaleDateString()}</span>
+            ) : vax.status === "Pending Approval" ? (
+              <span className="block text-white/40 text-[9px] pointer-events-none">Pending Approval</span>
+            ) : vax.expiration_date ? (
+              <span className="block text-white/40 text-[9px] pointer-events-none">Exp: {new Date(vax.expiration_date).toLocaleDateString()}</span>
+            ) : (
+              <span className="block text-white/40 text-[9px] pointer-events-none">No Record</span>
+            )}
           </div>
         );
       })}
@@ -130,6 +139,7 @@ export default function PetsPage() {
   const [deleteDialogOpen, setDeleteDialogOpen] = useState(false);
   const [deleteTarget, setDeleteTarget] = useState<string | null>(null);
   const [isDeleting, setIsDeleting] = useState(false);
+  const [viewPet, setViewPet] = useState<any>(null);
 
   // Image upload states
   const [registerImageFile, setRegisterImageFile] = useState<File | null>(null);
@@ -171,16 +181,20 @@ export default function PetsPage() {
         .select(`
           *,
           households ( id, head_of_family, address, contact_number, email_address ),
-          vaccination_records ( id, vaccine_type, expiration_date )
+          vaccination_records ( id, vaccine_type, expiration_date, status, scheduled_date )
         `)
         .order("created_at", { ascending: false });
 
       if (petsError) throw petsError;
       
       const formattedPets = (petsData || []).map((p: any) => {
-        const sortedVax = p.vaccination_records?.sort((a: any, b: any) => new Date(a.expiration_date).getTime() - new Date(b.expiration_date).getTime()) || [];
+        const sortedVax = p.vaccination_records?.sort((a: any, b: any) => {
+          const timeA = a.status === "Scheduled" ? new Date(a.scheduled_date || 0).getTime() : new Date(a.expiration_date || 0).getTime();
+          const timeB = b.status === "Scheduled" ? new Date(b.scheduled_date || 0).getTime() : new Date(b.expiration_date || 0).getTime();
+          return timeB - timeA; // Descending to get latest action at index 0
+        }) || [];
         const latestVax = sortedVax[0];
-        const status = latestVax ? getVaccinationStatus(latestVax.expiration_date) : "No Record";
+        const status = latestVax ? (latestVax.status === "Scheduled" || latestVax.status === "Pending Approval" ? latestVax.status : getVaccinationStatus(latestVax.expiration_date)) : "No Record";
         return {
           ...p,
           householdName: p.households?.head_of_family || "Unknown",
@@ -189,6 +203,7 @@ export default function PetsPage() {
           emailAddress: p.households?.email_address || "—",
           latestVaccine: latestVax ? latestVax.vaccine_type : "No Record",
           vaccineExpiry: latestVax ? latestVax.expiration_date : null,
+          vaccineScheduled: latestVax ? latestVax.scheduled_date : null,
           vaccineStatus: status,
           allVaccines: sortedVax,
         };
@@ -266,8 +281,10 @@ export default function PetsPage() {
       setRegisterImageFile(null);
       setRegisterImagePreview("");
       fetchData();
-    } catch (err) {
+      toast.success("Pet registered successfully");
+    } catch (err: any) {
       console.error("Error creating pet:", err);
+      toast.error("Failed to register pet: " + (err.message || "Unknown error"));
     } finally {
       setSubmitting(false);
     }
@@ -320,8 +337,10 @@ export default function PetsPage() {
       setEditImageFile(null);
       setEditImagePreview("");
       fetchData();
-    } catch (err) {
+      toast.success("Pet updated successfully");
+    } catch (err: any) {
       console.error("Error updating pet:", err);
+      toast.error("Failed to update pet: " + (err.message || "Unknown error"));
     } finally {
       setSubmitting(false);
     }
@@ -336,8 +355,10 @@ export default function PetsPage() {
       setDeleteDialogOpen(false);
       setDeleteTarget(null);
       fetchData();
-    } catch (err) {
+      toast.success("Pet deleted successfully");
+    } catch (err: any) {
       console.error("Error deleting pet:", err);
+      toast.error("Failed to delete pet: " + (err.message || "Unknown error"));
     } finally {
       setIsDeleting(false);
     }
@@ -348,8 +369,10 @@ export default function PetsPage() {
       const { error } = await supabase.from("pets").update({ status: "Active" }).eq("id", petId);
       if (error) throw error;
       fetchData();
-    } catch (err) {
+      toast.success("Pet approved successfully");
+    } catch (err: any) {
       console.error("Error approving pet:", err);
+      toast.error("Failed to approve pet: " + (err.message || "Unknown error"));
     }
   };
 
@@ -358,8 +381,10 @@ export default function PetsPage() {
       const { error } = await supabase.from("pets").delete().eq("id", petId);
       if (error) throw error;
       fetchData();
-    } catch (err) {
+      toast.success("Pet rejected and deleted");
+    } catch (err: any) {
       console.error("Error rejecting pet:", err);
+      toast.error("Failed to reject pet: " + (err.message || "Unknown error"));
     }
   };
 
@@ -975,7 +1000,11 @@ export default function PetsPage() {
                   </TableRow>
                 ) : (
                   paginatedPets.map((pet) => (
-                    <TableRow key={pet.id} className="border-white/5 hover:bg-white/5 transition-colors">
+                    <TableRow 
+                      key={pet.id} 
+                      className="border-white/5 hover:bg-white/5 transition-colors cursor-pointer"
+                      onClick={() => setViewPet(pet)}
+                    >
                       <TableCell className="pl-6">
                         <div className="flex items-center gap-3">
                           <div
@@ -1049,16 +1078,20 @@ export default function PetsPage() {
                               </span>
                             )}
                           </div>
-                          {pet.vaccineExpiry && (
+                          {pet.vaccineStatus === "Scheduled" && pet.vaccineScheduled ? (
+                            <span className="text-[11px] text-white/50">Scheduled: {new Date(pet.vaccineScheduled).toLocaleDateString()}</span>
+                          ) : pet.vaccineStatus === "Pending Approval" ? (
+                            <span className="text-[11px] text-white/50">Pending Approval</span>
+                          ) : pet.vaccineExpiry ? (
                             <span className="text-[11px] text-white/50">Exp: {new Date(pet.vaccineExpiry).toLocaleDateString()}</span>
-                          )}
+                          ) : null}
                           {pet.vaccineStatus && pet.vaccineStatus !== "No Record" && (
                             <StatusBadge status={pet.vaccineStatus} />
                           )}
                         </div>
                       </TableCell>
                       <TableCell className="text-right pr-6">
-                        <div className="flex items-center justify-end gap-1">
+                        <div className="flex items-center justify-end gap-2" onClick={(e) => e.stopPropagation()}>
                           {userRole !== "Member" && pet.status === "Pending Approval" ? (
                             <>
                               <Button
@@ -1140,11 +1173,12 @@ export default function PetsPage() {
                 <Card 
                   key={pet.id} 
                   className={cn(
-                    "w-full max-w-[300px] mx-auto sm:mx-0 bg-white/[0.03] border backdrop-blur-sm overflow-hidden flex flex-col group transition-all duration-300 hover:shadow-lg hover:shadow-black/20",
+                    "w-full max-w-[300px] mx-auto sm:mx-0 bg-white/[0.03] border backdrop-blur-sm overflow-hidden flex flex-col group transition-all duration-300 hover:shadow-lg hover:shadow-black/20 cursor-pointer",
                     pet.status === "Pending Approval"
                       ? "opacity-60 grayscale-[30%] border-white/5 hover:opacity-100 hover:grayscale-0"
                       : "border-white/[0.06] hover:border-brand/30"
                   )}
+                  onClick={() => setViewPet(pet)}
                 >
                   {/* Photo Header */}
                   <div className="relative aspect-square w-full bg-zinc-950 flex items-center justify-center overflow-hidden border-b border-white/[0.06]">
@@ -1270,7 +1304,7 @@ export default function PetsPage() {
                     </div>
 
                     {/* Actions */}
-                    <div className="flex items-center gap-2 pt-3 border-t border-white/[0.06]">
+                    <div className="flex items-center gap-2 pt-3 border-t border-white/[0.06]" onClick={(e) => e.stopPropagation()}>
                       {userRole !== "Member" && pet.status === "Pending Approval" ? (
                         <>
                           <Button
@@ -1357,6 +1391,118 @@ export default function PetsPage() {
           </div>
         )}
       </div>
+
+      {/* View Pet Dialog */}
+      <Dialog open={!!viewPet} onOpenChange={(open) => !open && setViewPet(null)}>
+        <DialogContent className="sm:max-w-2xl bg-[#0a1f10]/95 backdrop-blur-xl border-white/10 text-white p-0 overflow-hidden">
+          {viewPet && (
+            <div className="flex flex-col md:flex-row">
+              {/* Pet Photo - Left Side on Desktop, Top on Mobile */}
+              <div className="w-full md:w-2/5 aspect-square md:aspect-auto bg-zinc-950 relative flex items-center justify-center shrink-0">
+                {viewPet.image_url ? (
+                  // eslint-disable-next-line @next/next/no-img-element
+                  <img src={viewPet.image_url} alt={viewPet.name} className="w-full h-full object-cover" />
+                ) : viewPet.species === "Dog" ? (
+                  <Dog size={64} className="text-amber-500/20" />
+                ) : (
+                  <Cat size={64} className="text-purple-500/20" />
+                )}
+                <div className="absolute top-4 right-4 md:left-4 md:right-auto">
+                  <Badge
+                    variant="outline"
+                    className={`text-xs backdrop-blur-md font-medium border ${
+                      viewPet.status === "Active"
+                        ? "bg-brand/20 text-brand border-brand/30"
+                        : viewPet.status === "Deceased"
+                        ? "bg-destructive/20 text-destructive border-destructive/30"
+                        : "bg-white/10 text-white/70 border-white/20"
+                    }`}
+                  >
+                    {viewPet.status}
+                  </Badge>
+                </div>
+              </div>
+
+              {/* Pet Details - Right Side */}
+              <div className="p-6 md:p-8 flex-1 flex flex-col justify-between space-y-6">
+                <div>
+                  <div className="flex items-start justify-between mb-2">
+                    <div>
+                      <h2 className="text-3xl font-bold text-white/90">{viewPet.name}</h2>
+                      <div className="flex items-center gap-2 mt-1">
+                        <Badge variant="outline" className="text-xs bg-white/5 border-white/10">{viewPet.id}</Badge>
+                        <span className="text-sm text-white/50">{viewPet.species} • {viewPet.breed || "Unknown Breed"} • {viewPet.gender}</span>
+                      </div>
+                    </div>
+                  </div>
+
+                  <div className="mt-8 space-y-4">
+                    <h3 className="text-sm font-semibold text-white/40 uppercase tracking-wider">Owner Details</h3>
+                    <div className="space-y-3">
+                      <div className="flex items-center gap-3 text-white/80">
+                        <div className="w-8 h-8 rounded-full bg-brand/10 flex items-center justify-center text-brand shrink-0">
+                          <User size={14} />
+                        </div>
+                        <div>
+                          <p className="text-xs text-white/40">Owner Name</p>
+                          <p className="font-medium text-sm">{viewPet.householdName}</p>
+                        </div>
+                      </div>
+                      <div className="flex items-center gap-3 text-white/80">
+                        <div className="w-8 h-8 rounded-full bg-amber-500/10 flex items-center justify-center text-amber-500 shrink-0">
+                          <Phone size={14} />
+                        </div>
+                        <div>
+                          <p className="text-xs text-white/40">Contact Number</p>
+                          <p className="font-mono text-sm">{viewPet.contactNumber}</p>
+                        </div>
+                      </div>
+                      <div className="flex items-center gap-3 text-white/80">
+                        <div className="w-8 h-8 rounded-full bg-sky-400/10 flex items-center justify-center text-sky-400 shrink-0">
+                          <Mail size={14} />
+                        </div>
+                        <div>
+                          <p className="text-xs text-white/40">Email Address</p>
+                          <p className="text-sm truncate max-w-[200px]" title={viewPet.emailAddress}>{viewPet.emailAddress}</p>
+                        </div>
+                      </div>
+                      <div className="flex flex-col gap-1 text-white/80 mt-2 bg-white/[0.02] p-3 rounded-lg border border-white/5">
+                        <div className="flex items-center gap-2 mb-1">
+                          <MapPin size={14} className="text-[#0092D4]" />
+                          <p className="text-xs text-white/40">Registered Address</p>
+                        </div>
+                        <p className="text-sm leading-relaxed text-white/70">{viewPet.purok}</p>
+                      </div>
+                    </div>
+                  </div>
+                </div>
+
+                {/* Actions */}
+                <div className="flex items-center gap-3 pt-6 border-t border-white/10">
+                  <Link href={`/vaccinations?pet=${viewPet.id}`} className="flex-1">
+                    <Button className="w-full bg-medical-blue hover:bg-medical-blue/90 text-white shadow-lg shadow-medical-blue/20">
+                      <Syringe size={16} className="mr-2" />
+                      Manage Vaccines
+                    </Button>
+                  </Link>
+                  {userRole !== "Member" && (
+                    <Button 
+                      variant="outline" 
+                      className="bg-white/5 hover:bg-white/10 border-white/10 text-white"
+                      onClick={() => {
+                        setViewPet(null);
+                        handleEditOpen(viewPet);
+                      }}
+                    >
+                      <Edit size={16} />
+                    </Button>
+                  )}
+                </div>
+              </div>
+            </div>
+          )}
+        </DialogContent>
+      </Dialog>
     </>
   );
 }

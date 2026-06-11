@@ -295,7 +295,7 @@ export default function LandingPage() {
           <div className="flex items-center gap-2">
             <PawPrint className="w-4 h-4 text-brand-light/50" />
             <span className="text-xs text-white/30">
-              &copy; {new Date().getFullYear()} PAWSPORT — Barangay Carmona
+              &copy; {new Date().getFullYear()} PAWSPORT — Carmona Household Pet Care
             </span>
           </div>
           <p className="text-xs text-white/20">

@@ -188,10 +188,10 @@ export default function VaccinationsPage() {
       let error;
       
       let status = "Administered";
-      if (logForm.is_vaccinated_already === "no") {
-        status = "Scheduled";
-      } else if (userRole === "Member") {
+      if (userRole === "Member") {
         status = "Pending Approval";
+      } else if (logForm.is_vaccinated_already === "no") {
+        status = "Scheduled";
       }
 
       if (editingId) {
@@ -271,8 +271,11 @@ export default function VaccinationsPage() {
 
   const handleApproveVaccine = async (id: string) => {
     try {
+      const record = vaccinations.find((v: any) => v.id === id);
+      const newStatus = record?.scheduled_date && !record?.date_administered ? "Scheduled" : "Administered";
+
       const supabase = createClient();
-      const { error } = await supabase.from("vaccination_records").update({ status: "Administered" }).eq("id", id);
+      const { error } = await supabase.from("vaccination_records").update({ status: newStatus }).eq("id", id);
       if (error) throw error;
       toast.success("Vaccination approved");
       setRefreshTrigger(prev => prev + 1);
@@ -353,6 +356,7 @@ export default function VaccinationsPage() {
               </SelectTrigger>
               <SelectContent>
                 <SelectItem value="All">All Statuses</SelectItem>
+                <SelectItem value="Scheduled">Scheduled</SelectItem>
                 <SelectItem value="Valid">Valid</SelectItem>
                 <SelectItem value="Upcoming Renewal">Upcoming Renewal</SelectItem>
                 <SelectItem value="Overdue">Overdue</SelectItem>
@@ -707,7 +711,7 @@ export default function VaccinationsPage() {
                     </TableCell>
                     <TableCell className="text-right pr-6">
                       <div className="flex items-center justify-end gap-1">
-                        {userRole !== "Member" && (record.status === "Pending Approval" || record.status === "Scheduled") ? (
+                        {userRole !== "Member" && record.status === "Pending Approval" ? (
                           <>
                             <Button
                               variant="ghost"
