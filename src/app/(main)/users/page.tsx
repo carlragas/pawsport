@@ -1,6 +1,7 @@
 "use client";
 
 import React, { useEffect, useState, Fragment } from "react";
+import { toast } from "sonner";
 import { Header } from "@/components/header";
 import { Card } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
@@ -146,8 +147,10 @@ export default function UsersPage() {
       if (error) throw error;
       setUsers((prev) => prev.filter((u) => u.id !== deleteTarget.id));
       setDeleteTarget(null);
-    } catch (err) {
+      toast.success("User deleted successfully");
+    } catch (err: any) {
       console.error("Error deleting user:", err);
+      toast.error("Failed to delete user: " + (err.message || "Unknown error"));
     } finally {
       setDeleting(false);
     }

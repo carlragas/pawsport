@@ -1,6 +1,7 @@
 "use client";
 
 import { useState, useEffect, useRef } from "react";
+import { toast } from "sonner";
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -145,13 +146,13 @@ export default function AppointmentsPage() {
         status: "Pending Approval", // Sent for approval
       });
       if (error) throw error;
-      alert("Pet registration request submitted for approval!");
+      toast.success("Pet registration request submitted for approval!");
       setPetForm({ name: "", species: "", breed: "", gender: "", household_id: "" });
       setRegisterImageFile(null);
       setRegisterImagePreview("");
     } catch (err: any) {
       console.error(err);
-      alert("Error submitting pet request: " + err.message);
+      toast.error("Error submitting pet request: " + err.message);
     } finally {
       setSubmitting(false);
     }
@@ -174,11 +175,12 @@ export default function AppointmentsPage() {
       });
 
       if (error) throw error;
-      alert(status === "Scheduled" ? "Vaccination schedule requested!" : "Vaccination record submitted for approval!");
-      setVaxForm({ ...vaxForm, vaccine_type: "", date_administered: "", expiration_date: "", scheduled_date: "", administered_by: "" });
+
+      toast.success(status === "Scheduled" ? "Vaccination schedule requested!" : "Vaccination record submitted for approval!");
+      setVaxForm({ pet_id: "", vaccine_type: "Anti-Rabies", is_vaccinated_already: "yes", date_administered: "", expiration_date: "", scheduled_date: "", administered_by: "" });
     } catch (err: any) {
       console.error(err);
-      alert("Error submitting vaccination request: " + err.message);
+      toast.error("Error submitting vaccination request: " + err.message);
     } finally {
       setSubmitting(false);
     }

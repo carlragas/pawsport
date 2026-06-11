@@ -28,7 +28,7 @@ CREATE TABLE households (
   contact_number VARCHAR(20),
   email_address VARCHAR(255),
   has_pets BOOLEAN DEFAULT FALSE,
-  registered_by VARCHAR(20) REFERENCES profiles(profile_id) ON UPDATE CASCADE,
+  registered_by VARCHAR(20) REFERENCES profiles(profile_id) ON UPDATE CASCADE ON DELETE SET NULL,
   created_at TIMESTAMPTZ DEFAULT NOW()
 );
 
@@ -60,7 +60,7 @@ CREATE TABLE vaccination_records (
   status VARCHAR(20) DEFAULT 'Administered' CHECK (status IN ('Administered', 'Pending Approval', 'Scheduled')),
   scheduled_date DATE,
   administered_by VARCHAR(255),
-  encoded_by VARCHAR(20) REFERENCES profiles(profile_id) ON UPDATE CASCADE,
+  encoded_by VARCHAR(20) REFERENCES profiles(profile_id) ON UPDATE CASCADE ON DELETE SET NULL,
   remarks TEXT,
   created_at TIMESTAMPTZ DEFAULT NOW()
 );
@@ -119,6 +119,16 @@ CREATE POLICY "Users can delete own profile"
   ON profiles FOR DELETE
   USING (auth.uid() = id);
 
+-- Profiles: Admins can delete profiles
+CREATE POLICY "Admins can delete profiles"
+  ON profiles FOR DELETE
+  USING (
+    EXISTS (
+      SELECT 1 FROM profiles p
+      WHERE p.id = auth.uid() AND p.role = 'Admin'
+    )
+  );
+
 -- Households: All active users can view
 CREATE POLICY "All active users can view households"
   ON households FOR SELECT
@@ -174,13 +184,13 @@ CREATE POLICY "All active users can view pets"
     )
   );
 
--- Pets: Staff can create
-CREATE POLICY "Staff can create pets"
+-- Pets: Active users can create pets
+CREATE POLICY "Active users can create pets"
   ON pets FOR INSERT
   WITH CHECK (
     EXISTS (
       SELECT 1 FROM profiles p
-      WHERE p.id = auth.uid() AND p.role IN ('Admin', 'Encoder')
+      WHERE p.id = auth.uid() AND p.account_status = 'Active'
     )
   );
 
@@ -214,13 +224,13 @@ CREATE POLICY "All active users can view vaccination records"
     )
   );
 
--- Vaccinations: Staff can create
-CREATE POLICY "Staff can create vaccinations"
+-- Vaccinations: Active users can create vaccinations
+CREATE POLICY "Active users can create vaccinations"
   ON vaccination_records FOR INSERT
   WITH CHECK (
     EXISTS (
       SELECT 1 FROM profiles p
-      WHERE p.id = auth.uid() AND p.role IN ('Admin', 'Encoder')
+      WHERE p.id = auth.uid() AND p.account_status = 'Active'
     )
   );
 
@@ -345,14 +355,14 @@ CREATE POLICY "Allow trigger to insert households"
 CREATE POLICY "Public Access to Pet Photos" ON storage.objects
   FOR SELECT USING (bucket_id = 'pet-photos');
 
--- Allow staff to upload pet photos
-CREATE POLICY "Allow Staff to Upload Pet Photos" ON storage.objects
+-- Allow active users to insert pet photos
+CREATE POLICY "Allow Active Users to Insert Pet Photos" ON storage.objects
   FOR INSERT WITH CHECK (
     bucket_id = 'pet-photos' 
     AND (
       EXISTS (
         SELECT 1 FROM public.profiles p
-        WHERE p.id = auth.uid() AND p.role IN ('Admin', 'Encoder')
+        WHERE p.id = auth.uid() AND p.account_status = 'Active'
       )
     )
   );

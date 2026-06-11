@@ -2,6 +2,7 @@
 
 import { useEffect, useState, useRef } from "react";
 import Link from "next/link";
+import { cn } from "@/lib/utils";
 import { Header } from "@/components/header";
 import { Card } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
@@ -1136,7 +1137,15 @@ export default function PetsPage() {
               </div>
             ) : (
               paginatedPets.map((pet) => (
-                <Card key={pet.id} className="w-full max-w-[300px] mx-auto sm:mx-0 bg-white/[0.03] border border-white/[0.06] backdrop-blur-sm overflow-hidden flex flex-col group hover:border-brand/30 transition-all duration-300 hover:shadow-lg hover:shadow-black/20">
+                <Card 
+                  key={pet.id} 
+                  className={cn(
+                    "w-full max-w-[300px] mx-auto sm:mx-0 bg-white/[0.03] border backdrop-blur-sm overflow-hidden flex flex-col group transition-all duration-300 hover:shadow-lg hover:shadow-black/20",
+                    pet.status === "Pending Approval"
+                      ? "opacity-60 grayscale-[30%] border-white/5 hover:opacity-100 hover:grayscale-0"
+                      : "border-white/[0.06] hover:border-brand/30"
+                  )}
+                >
                   {/* Photo Header */}
                   <div className="relative aspect-square w-full bg-zinc-950 flex items-center justify-center overflow-hidden border-b border-white/[0.06]">
                     {pet.image_url ? (

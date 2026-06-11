@@ -1,6 +1,7 @@
 "use client";
 
 import { useState, useEffect, useRef } from "react";
+import { toast } from "sonner";
 import { Header } from "@/components/header";
 import { PaginationControls } from "@/components/pagination-controls";
 import { Card } from "@/components/ui/card";
@@ -168,15 +169,15 @@ export default function VaccinationsPage() {
   const handleLogVaccination = async (e: React.FormEvent) => {
     e.preventDefault();
     if (!logForm.pet_id) {
-      alert("Please select a pet");
+      toast.error("Please select a pet");
       return;
     }
     if (logForm.is_vaccinated_already === "yes" && (!logForm.date_administered || !logForm.expiration_date)) {
-      alert("Please fill in date administered and expiration date");
+      toast.error("Please fill in date administered and expiration date");
       return;
     }
     if (logForm.is_vaccinated_already === "no" && !logForm.scheduled_date) {
-      alert("Please fill in the scheduled date");
+      toast.error("Please fill in the scheduled date");
       return;
     }
     
@@ -219,6 +220,7 @@ export default function VaccinationsPage() {
       
       if (error) throw error;
       
+      toast.success(editingId ? "Vaccination updated successfully" : "Vaccination logged successfully");
       setIsLogOpen(false);
       setLogForm({
         pet_id: "",
@@ -233,7 +235,7 @@ export default function VaccinationsPage() {
       setRefreshTrigger(prev => prev + 1);
     } catch (err) {
       console.error(err);
-      alert("Failed to save vaccination");
+      toast.error("Failed to save vaccination");
     } finally {
       setIsSubmitting(false);
     }
@@ -259,10 +261,11 @@ export default function VaccinationsPage() {
       const supabase = createClient();
       const { error } = await supabase.from("vaccination_records").delete().eq("id", id);
       if (error) throw error;
+      toast.success("Record deleted");
       setRefreshTrigger(prev => prev + 1);
     } catch (err) {
       console.error(err);
-      alert("Failed to delete record");
+      toast.error("Failed to delete record");
     }
   };
 
@@ -271,10 +274,11 @@ export default function VaccinationsPage() {
       const supabase = createClient();
       const { error } = await supabase.from("vaccination_records").update({ status: "Administered" }).eq("id", id);
       if (error) throw error;
+      toast.success("Vaccination approved");
       setRefreshTrigger(prev => prev + 1);
     } catch (err) {
       console.error(err);
-      alert("Failed to approve vaccination");
+      toast.error("Failed to approve vaccination");
     }
   };
 
@@ -283,10 +287,11 @@ export default function VaccinationsPage() {
       const supabase = createClient();
       const { error } = await supabase.from("vaccination_records").delete().eq("id", id);
       if (error) throw error;
+      toast.success("Vaccination rejected");
       setRefreshTrigger(prev => prev + 1);
     } catch (err) {
       console.error(err);
-      alert("Failed to reject vaccination");
+      toast.error("Failed to reject vaccination");
     }
   };
 
