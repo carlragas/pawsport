@@ -116,6 +116,9 @@ export default function PetsPage() {
   const [dialogOpen, setDialogOpen] = useState(false);
   const [editDialogOpen, setEditDialogOpen] = useState(false);
   const [submitting, setSubmitting] = useState(false);
+  const [deleteDialogOpen, setDeleteDialogOpen] = useState(false);
+  const [deleteTarget, setDeleteTarget] = useState<string | null>(null);
+  const [isDeleting, setIsDeleting] = useState(false);
 
   // Image upload states
   const [registerImageFile, setRegisterImageFile] = useState<File | null>(null);
@@ -310,6 +313,22 @@ export default function PetsPage() {
       console.error("Error updating pet:", err);
     } finally {
       setSubmitting(false);
+    }
+  };
+
+  const handleDelete = async () => {
+    if (!deleteTarget) return;
+    setIsDeleting(true);
+    try {
+      const { error } = await supabase.from("pets").delete().eq("id", deleteTarget);
+      if (error) throw error;
+      setDeleteDialogOpen(false);
+      setDeleteTarget(null);
+      fetchData();
+    } catch (err) {
+      console.error("Error deleting pet:", err);
+    } finally {
+      setIsDeleting(false);
     }
   };
 
@@ -798,6 +817,37 @@ export default function PetsPage() {
               </form>
             </DialogContent>
           </Dialog>
+
+          <Dialog open={deleteDialogOpen} onOpenChange={setDeleteDialogOpen}>
+            <DialogContent className="sm:max-w-md bg-[#0f2a16] border-white/10 text-white">
+              <DialogHeader>
+                <DialogTitle className="text-white/90">
+                  Delete Pet
+                </DialogTitle>
+              </DialogHeader>
+              <div className="py-4 text-white/70">
+                Are you sure you want to delete this pet? This action cannot be undone and will remove all associated vaccination records.
+              </div>
+              <div className="flex justify-end gap-3 pt-2">
+                <Button
+                  type="button"
+                  variant="outline"
+                  onClick={() => setDeleteDialogOpen(false)}
+                  className="bg-white/5 border-white/10 text-white hover:bg-white/10"
+                >
+                  Cancel
+                </Button>
+                <Button
+                  onClick={handleDelete}
+                  className="bg-destructive hover:bg-destructive/90 text-white"
+                  disabled={isDeleting}
+                >
+                  {isDeleting ? <Loader2 size={16} className="animate-spin mr-2" /> : null}
+                  Delete
+                </Button>
+              </div>
+            </DialogContent>
+          </Dialog>
         </div>
 
         <p className="text-sm text-white/50">
@@ -912,7 +962,14 @@ export default function PetsPage() {
                       </TableCell>
                       <TableCell>
                         <div className="flex flex-col items-start gap-1">
-                          <span className="text-sm text-white/80">{pet.latestVaccine}</span>
+                          <div className="flex items-center gap-1.5">
+                            <span className="text-sm text-white/80">{pet.latestVaccine}</span>
+                            {pet.allVaccines && pet.allVaccines.length > 1 && (
+                              <span className="text-[10px] font-medium bg-white/10 text-white/70 px-1.5 py-0.5 rounded leading-none">
+                                +{pet.allVaccines.length - 1}
+                              </span>
+                            )}
+                          </div>
                           {pet.vaccineExpiry && (
                             <span className="text-[11px] text-white/50">Exp: {new Date(pet.vaccineExpiry).toLocaleDateString()}</span>
                           )}
@@ -931,6 +988,19 @@ export default function PetsPage() {
                               className="h-8 w-8 text-white/50 hover:text-brand hover:bg-brand/10"
                             >
                               <Edit size={15} />
+                            </Button>
+                          )}
+                          {userRole === "Admin" && (
+                            <Button
+                              variant="ghost"
+                              size="icon"
+                              onClick={() => {
+                                setDeleteTarget(pet.id);
+                                setDeleteDialogOpen(true);
+                              }}
+                              className="h-8 w-8 text-white/50 hover:text-destructive"
+                            >
+                              <Trash2 size={15} />
                             </Button>
                           )}
                           <Link href={`/vaccinations?pet=${pet.id}`}>
@@ -1110,6 +1180,20 @@ export default function PetsPage() {
                         >
                           <Edit size={13} className="mr-1.5" />
                           Edit
+                        </Button>
+                      )}
+                      {userRole === "Admin" && (
+                        <Button
+                          variant="outline"
+                          size="sm"
+                          onClick={() => {
+                            setDeleteTarget(pet.id);
+                            setDeleteDialogOpen(true);
+                          }}
+                          className="text-xs text-destructive border-destructive/20 hover:border-destructive/40 hover:text-destructive hover:bg-destructive/10 transition-all"
+                        >
+                          <Trash2 size={13} className="mr-1.5" />
+                          Delete
                         </Button>
                       )}
                     </div>

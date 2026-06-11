@@ -281,7 +281,7 @@ export default function VaccinationsPage() {
                 <form onSubmit={handleLogVaccination} className="space-y-5">
                   <div className="space-y-2">
                     <Label className="text-white/80 font-medium">Select Pet</Label>
-                    <Select value={logForm.pet_id} onValueChange={(v) => setLogForm({ ...logForm, pet_id: v })}>
+                    <Select value={logForm.pet_id} onValueChange={(v) => setLogForm({ ...logForm, pet_id: v || "" })}>
                       <SelectTrigger className="w-full bg-white/5 border-white/10 text-white h-12 focus:ring-medical-blue focus:border-medical-blue transition-all">
                         <SelectValue placeholder="Choose a pet">
                           {logForm.pet_id ? pets.find(p => p.id === logForm.pet_id)?.name : "Choose a pet"}
