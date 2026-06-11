@@ -192,10 +192,38 @@ export default function UsersPage() {
                 </SelectValue>
               </SelectTrigger>
               <SelectContent>
-                <SelectItem value="All">All Roles</SelectItem>
-                <SelectItem value="Admin">Admin</SelectItem>
-                <SelectItem value="Encoder">Encoder</SelectItem>
-                <SelectItem value="Member">Member</SelectItem>
+                <SelectItem value="All">
+                  <div className="flex items-center gap-2">
+                    All Roles
+                    <span className="text-[10px] font-medium bg-white/10 text-white/70 px-1.5 py-0.5 rounded leading-none">
+                      {users.length}
+                    </span>
+                  </div>
+                </SelectItem>
+                <SelectItem value="Admin">
+                  <div className="flex items-center gap-2">
+                    Admin
+                    <span className="text-[10px] font-medium bg-white/10 text-white/70 px-1.5 py-0.5 rounded leading-none">
+                      {users.filter(u => u.role === "Admin").length}
+                    </span>
+                  </div>
+                </SelectItem>
+                <SelectItem value="Encoder">
+                  <div className="flex items-center gap-2">
+                    Encoder
+                    <span className="text-[10px] font-medium bg-white/10 text-white/70 px-1.5 py-0.5 rounded leading-none">
+                      {users.filter(u => u.role === "Encoder").length}
+                    </span>
+                  </div>
+                </SelectItem>
+                <SelectItem value="Member">
+                  <div className="flex items-center gap-2">
+                    Member
+                    <span className="text-[10px] font-medium bg-white/10 text-white/70 px-1.5 py-0.5 rounded leading-none">
+                      {users.filter(u => u.role === "Member").length}
+                    </span>
+                  </div>
+                </SelectItem>
               </SelectContent>
             </Select>
           </div>

@@ -116,6 +116,7 @@ export default function DashboardPage() {
   const [itemsPerPage, setItemsPerPage] = useState(20);
   const [petStatusSummary, setPetStatusSummary] = useState<any[]>([]);
   const [registrationTrends, setRegistrationTrends] = useState<any[]>([]);
+  const [pendingApprovals, setPendingApprovals] = useState({ pets: 0, vaccinations: 0 });
 
   useEffect(() => {
     async function fetchDashboardData() {
@@ -160,6 +161,21 @@ export default function DashboardPage() {
           { name: "Deceased", count: deceasedCount || 0 },
           { name: "Relocated", count: relocatedCount || 0 },
         ]);
+
+        const { count: pendingPets } = await supabase
+          .from("pets")
+          .select("*", { count: "exact", head: true })
+          .eq("status", "Pending Approval");
+
+        const { count: pendingVax } = await supabase
+          .from("vaccination_records")
+          .select("*", { count: "exact", head: true })
+          .eq("status", "Pending Approval");
+
+        setPendingApprovals({
+          pets: pendingPets || 0,
+          vaccinations: pendingVax || 0,
+        });
 
         // 1.5 Fetch registration trends
         const { data: petDates } = await supabase
@@ -378,8 +394,30 @@ export default function DashboardPage() {
 
             {/* Vaccination Status + Recent Records */}
             <div className="grid grid-cols-1 xl:grid-cols-3 gap-6">
-              {/* Vaccination Status Cards */}
-              <div className="space-y-4">
+              {/* Left Column: Stats */}
+              <div className="space-y-6">
+                {/* Pending Approvals */}
+                <div className="space-y-4">
+                   <h2 className="text-base font-semibold text-white/90 flex items-center gap-2">
+                     <AlertTriangle size={18} className="text-amber-500" />
+                     Pending Approvals
+                   </h2>
+                   <Card className="bg-amber-500/10 border-amber-500/20 backdrop-blur-sm">
+                      <CardContent className="p-4 flex items-center justify-around">
+                        <div className="text-center">
+                          <p className="text-3xl font-bold text-amber-500">{pendingApprovals.pets}</p>
+                          <p className="text-[11px] text-white/60 uppercase tracking-wider font-medium mt-1">Pet Registry</p>
+                        </div>
+                        <div className="w-px h-12 bg-white/10" />
+                        <div className="text-center">
+                          <p className="text-3xl font-bold text-amber-500">{pendingApprovals.vaccinations}</p>
+                          <p className="text-[11px] text-white/60 uppercase tracking-wider font-medium mt-1">Vaccination Log</p>
+                        </div>
+                      </CardContent>
+                   </Card>
+                </div>
+
+                {/* Vaccination Status Cards */}
                 <h2 className="text-base font-semibold text-white/90 flex items-center gap-2">
                   <Syringe size={18} className="text-brand" />
                   Vaccination Status

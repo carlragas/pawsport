@@ -42,7 +42,7 @@ CREATE TABLE pets (
   species VARCHAR(10) NOT NULL CHECK (species IN ('Dog', 'Cat')),
   breed VARCHAR(100),
   gender VARCHAR(10) NOT NULL CHECK (gender IN ('Male', 'Female')),
-  status VARCHAR(20) DEFAULT 'Active' CHECK (status IN ('Active', 'Deceased', 'Relocated')),
+  status VARCHAR(20) DEFAULT 'Active' CHECK (status IN ('Active', 'Deceased', 'Relocated', 'Pending Approval')),
   image_url TEXT,
   created_at TIMESTAMPTZ DEFAULT NOW()
 );
@@ -55,8 +55,10 @@ CREATE TABLE vaccination_records (
   pet_id VARCHAR(30) NOT NULL REFERENCES pets(id) ON DELETE CASCADE,
   vaccine_type VARCHAR(100) NOT NULL,
   batch_number VARCHAR(100),
-  date_administered DATE NOT NULL,
-  expiration_date DATE NOT NULL,
+  date_administered DATE,
+  expiration_date DATE,
+  status VARCHAR(20) DEFAULT 'Administered' CHECK (status IN ('Administered', 'Pending Approval', 'Scheduled')),
+  scheduled_date DATE,
   administered_by VARCHAR(255),
   encoded_by VARCHAR(20) REFERENCES profiles(profile_id) ON UPDATE CASCADE,
   remarks TEXT,

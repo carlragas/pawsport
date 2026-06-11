@@ -14,6 +14,7 @@ import {
   User,
   Users,
   Info,
+  Calendar,
 } from "lucide-react";
 import { useState, useEffect } from "react";
 import { Button } from "@/components/ui/button";
@@ -26,6 +27,7 @@ const navItems = [
   { label: "Households", href: "/households", icon: Home },
   { label: "Pets", href: "/pets", icon: PawPrint },
   { label: "Vaccinations", href: "/vaccinations", icon: Syringe },
+  { label: "Appointments", href: "/appointments", icon: Calendar },
   { label: "Profile", href: "/profile", icon: User },
   { label: "About Us", href: "/about", icon: Info },
 ];

@@ -31,7 +31,7 @@ import {
   SelectTrigger,
   SelectValue,
 } from "@/components/ui/select";
-import { Search, Dog, Cat, Syringe, MapPin, Plus, Loader2, Edit, LayoutGrid, List, Upload, Camera, Trash2, User, Phone, Mail, Crop } from "lucide-react";
+import { Search, Dog, Cat, Syringe, MapPin, Plus, Loader2, Edit, LayoutGrid, List, Upload, Camera, Trash2, User, Phone, Mail, Crop, ClipboardCheck } from "lucide-react";
 import { createClient } from "@/utils/supabase/client";
 import { getVaccinationStatus, getStatusColor } from "@/lib/vaccination-utils";
 import type { VaccinationStatus } from "@/types/database";
@@ -112,6 +112,7 @@ export default function PetsPage() {
   const [search, setSearch] = useState("");
   const [speciesFilter, setSpeciesFilter] = useState("All Species");
   const [statusFilter, setStatusFilter] = useState("All Status");
+  const [prevStatusFilter, setPrevStatusFilter] = useState("All Status");
   const [viewMode, setViewMode] = useState<"table" | "card">("card");
 
   const [currentPage, setCurrentPage] = useState(1);
@@ -341,6 +342,26 @@ export default function PetsPage() {
     }
   };
 
+  const handleApprovePet = async (petId: string) => {
+    try {
+      const { error } = await supabase.from("pets").update({ status: "Active" }).eq("id", petId);
+      if (error) throw error;
+      fetchData();
+    } catch (err) {
+      console.error("Error approving pet:", err);
+    }
+  };
+
+  const handleRejectPet = async (petId: string) => {
+    try {
+      const { error } = await supabase.from("pets").delete().eq("id", petId);
+      if (error) throw error;
+      fetchData();
+    } catch (err) {
+      console.error("Error rejecting pet:", err);
+    }
+  };
+
   const filtered = pets.filter((pet) => {
     const matchesSearch =
       pet.name.toLowerCase().includes(search.toLowerCase()) ||
@@ -422,6 +443,7 @@ export default function PetsPage() {
                   <SelectItem value="Active">Active</SelectItem>
                   <SelectItem value="Deceased">Deceased</SelectItem>
                   <SelectItem value="Relocated">Relocated</SelectItem>
+                  <SelectItem value="Pending Approval">Pending Approval</SelectItem>
                 </SelectContent>
               </Select>
               <Select value={sortBy} onValueChange={(val) => setSortBy(val || "created_at_desc")}>
@@ -476,13 +498,30 @@ export default function PetsPage() {
           </div>
 
           {userRole !== "Member" && (
-            <Button 
-              className="bg-brand hover:bg-brand-light text-white shadow-md shadow-brand/20"
-              onClick={() => setDialogOpen(true)}
-            >
-              <Plus size={16} className="mr-2" />
-              Add Pet
-            </Button>
+            <div className="flex gap-2">
+              <Button
+                variant="outline"
+                className={`transition-colors ${statusFilter === "Pending Approval" ? "bg-amber-500/20 text-amber-400 border-amber-500/50" : "bg-white/5 border-white/10 text-white hover:bg-white/10"}`}
+                onClick={() => {
+                  if (statusFilter === "Pending Approval") {
+                    setStatusFilter(prevStatusFilter);
+                  } else {
+                    setPrevStatusFilter(statusFilter);
+                    setStatusFilter("Pending Approval");
+                  }
+                }}
+              >
+                <ClipboardCheck size={16} className="mr-2" />
+                For Approval
+              </Button>
+              <Button 
+                className="bg-brand hover:bg-brand-light text-white shadow-md shadow-brand/20"
+                onClick={() => setDialogOpen(true)}
+              >
+                <Plus size={16} className="mr-2" />
+                Add Pet
+              </Button>
+            </div>
           )}
 
           <Dialog open={dialogOpen} onOpenChange={setDialogOpen}>
@@ -1019,28 +1058,51 @@ export default function PetsPage() {
                       </TableCell>
                       <TableCell className="text-right pr-6">
                         <div className="flex items-center justify-end gap-1">
-                          {userRole !== "Member" && (
-                            <Button
-                              variant="ghost"
-                              size="icon"
-                              onClick={() => handleEditOpen(pet)}
-                              className="h-8 w-8 text-white/50 hover:text-brand hover:bg-brand/10"
-                            >
-                              <Edit size={15} />
-                            </Button>
-                          )}
-                          {userRole !== "Member" && (
-                            <Button
-                              variant="ghost"
-                              size="icon"
-                              onClick={() => {
-                                setDeleteTarget(pet.id);
-                                setDeleteDialogOpen(true);
-                              }}
-                              className="h-8 w-8 text-white/50 hover:text-destructive"
-                            >
-                              <Trash2 size={15} />
-                            </Button>
+                          {userRole !== "Member" && pet.status === "Pending Approval" ? (
+                            <>
+                              <Button
+                                variant="ghost"
+                                size="sm"
+                                onClick={() => handleApprovePet(pet.id)}
+                                className="text-emerald-500 hover:bg-emerald-500/10 hover:text-emerald-400"
+                              >
+                                Approve
+                              </Button>
+                              <Button
+                                variant="ghost"
+                                size="sm"
+                                onClick={() => handleRejectPet(pet.id)}
+                                className="text-destructive hover:bg-destructive/10 hover:text-destructive"
+                              >
+                                Reject
+                              </Button>
+                            </>
+                          ) : (
+                            <>
+                              {userRole !== "Member" && (
+                                <Button
+                                  variant="ghost"
+                                  size="icon"
+                                  onClick={() => handleEditOpen(pet)}
+                                  className="h-8 w-8 text-white/50 hover:text-brand hover:bg-brand/10"
+                                >
+                                  <Edit size={15} />
+                                </Button>
+                              )}
+                              {userRole !== "Member" && (
+                                <Button
+                                  variant="ghost"
+                                  size="icon"
+                                  onClick={() => {
+                                    setDeleteTarget(pet.id);
+                                    setDeleteDialogOpen(true);
+                                  }}
+                                  className="h-8 w-8 text-white/50 hover:text-destructive"
+                                >
+                                  <Trash2 size={15} />
+                                </Button>
+                              )}
+                            </>
                           )}
                           <Link href={`/vaccinations?pet=${pet.id}`}>
                             <Button
@@ -1200,40 +1262,65 @@ export default function PetsPage() {
 
                     {/* Actions */}
                     <div className="flex items-center gap-2 pt-3 border-t border-white/[0.06]">
-                      <Link href={`/vaccinations?pet=${pet.id}`} className="flex-1">
-                        <Button
-                          variant="outline"
-                          size="sm"
-                          className="w-full text-xs text-medical-blue border-medical-blue/20 bg-medical-blue/5 hover:bg-medical-blue/15 hover:text-medical-blue hover:border-medical-blue/40 transition-all"
-                        >
-                          <Syringe size={13} className="mr-1.5" />
-                          Vaccines
-                        </Button>
-                      </Link>
-                      {userRole !== "Member" && (
-                        <Button
-                          variant="outline"
-                          size="sm"
-                          onClick={() => handleEditOpen(pet)}
-                          className="text-xs text-white/60 border-white/10 hover:border-white/20 hover:text-white hover:bg-white/5 transition-all"
-                        >
-                          <Edit size={13} className="mr-1.5" />
-                          Edit
-                        </Button>
-                      )}
-                      {userRole !== "Member" && (
-                        <Button
-                          variant="outline"
-                          size="sm"
-                          onClick={() => {
-                            setDeleteTarget(pet.id);
-                            setDeleteDialogOpen(true);
-                          }}
-                          className="text-xs text-destructive border-destructive/20 hover:border-destructive/40 hover:text-destructive hover:bg-destructive/10 transition-all"
-                        >
-                          <Trash2 size={13} className="mr-1.5" />
-                          Delete
-                        </Button>
+                      {userRole !== "Member" && pet.status === "Pending Approval" ? (
+                        <>
+                          <Button
+                            variant="outline"
+                            size="sm"
+                            onClick={() => handleApprovePet(pet.id)}
+                            className="flex-1 text-xs text-emerald-500 border-emerald-500/20 bg-emerald-500/5 hover:bg-emerald-500/15 hover:text-emerald-400 hover:border-emerald-500/40 transition-all"
+                          >
+                            <ClipboardCheck size={13} className="mr-1.5" />
+                            Approve
+                          </Button>
+                          <Button
+                            variant="outline"
+                            size="sm"
+                            onClick={() => handleRejectPet(pet.id)}
+                            className="flex-1 text-xs text-destructive border-destructive/20 bg-destructive/5 hover:bg-destructive/15 hover:text-destructive hover:border-destructive/40 transition-all"
+                          >
+                            <Trash2 size={13} className="mr-1.5" />
+                            Reject
+                          </Button>
+                        </>
+                      ) : (
+                        <>
+                          <Link href={`/vaccinations?pet=${pet.id}`} className="flex-1">
+                            <Button
+                              variant="outline"
+                              size="sm"
+                              className="w-full text-xs text-medical-blue border-medical-blue/20 bg-medical-blue/5 hover:bg-medical-blue/15 hover:text-medical-blue hover:border-medical-blue/40 transition-all"
+                            >
+                              <Syringe size={13} className="mr-1.5" />
+                              Vaccines
+                            </Button>
+                          </Link>
+                          {userRole !== "Member" && (
+                            <Button
+                              variant="outline"
+                              size="sm"
+                              onClick={() => handleEditOpen(pet)}
+                              className="text-xs text-white/60 border-white/10 hover:border-white/20 hover:text-white hover:bg-white/5 transition-all"
+                            >
+                              <Edit size={13} className="mr-1.5" />
+                              Edit
+                            </Button>
+                          )}
+                          {userRole !== "Member" && (
+                            <Button
+                              variant="outline"
+                              size="sm"
+                              onClick={() => {
+                                setDeleteTarget(pet.id);
+                                setDeleteDialogOpen(true);
+                              }}
+                              className="text-xs text-destructive border-destructive/20 hover:border-destructive/40 hover:text-destructive hover:bg-destructive/10 transition-all"
+                            >
+                              <Trash2 size={13} className="mr-1.5" />
+                              Delete
+                            </Button>
+                          )}
+                        </>
                       )}
                     </div>
                   </div>
