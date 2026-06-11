@@ -78,6 +78,7 @@ export default function HouseholdDetailPage({
   const [submitting, setSubmitting] = useState(false);
   const [addPetOpen, setAddPetOpen] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const [userRole, setUserRole] = useState<string | null>(null);
 
   const supabase = createClient();
 
@@ -135,6 +136,14 @@ export default function HouseholdDetailPage({
 
   useEffect(() => {
     fetchData();
+    const fetchRole = async () => {
+      const { data: { user } } = await supabase.auth.getUser();
+      if (user) {
+        const { data } = await supabase.from("profiles").select("role").eq("id", user.id).single();
+        if (data) setUserRole(data.role);
+      }
+    };
+    fetchRole();
   }, [id]);
 
   const handleAddPet = async (e: React.FormEvent) => {
@@ -242,13 +251,15 @@ export default function HouseholdDetailPage({
               {pets.length}
             </Badge>
           </h3>
-          <Button 
-            className="bg-brand hover:bg-brand-light text-white shadow-md shadow-brand/20"
-            onClick={() => setAddPetOpen(true)}
-          >
-            <Plus size={16} className="mr-2" />
-            Add Pet
-          </Button>
+          {userRole !== "Member" && (
+            <Button 
+              className="bg-brand hover:bg-brand-light text-white shadow-md shadow-brand/20"
+              onClick={() => setAddPetOpen(true)}
+            >
+              <Plus size={16} className="mr-2" />
+              Add Pet
+            </Button>
+          )}
           <Dialog open={addPetOpen} onOpenChange={setAddPetOpen}>
             <DialogContent className="sm:max-w-md bg-[#0f2a16] border-white/10 text-white">
               <DialogHeader>
@@ -436,20 +447,24 @@ export default function HouseholdDetailPage({
                               <Syringe size={15} />
                             </Button>
                           </Link>
-                          <Button
-                            variant="ghost"
-                            size="icon"
-                            className="h-8 w-8 text-white/50 hover:text-brand hover:bg-brand/10"
-                          >
-                            <Edit size={15} />
-                          </Button>
-                          <Button
-                            variant="ghost"
-                            size="icon"
-                            className="h-8 w-8 text-white/50 hover:text-destructive hover:bg-destructive/10"
-                          >
-                            <Trash2 size={15} />
-                          </Button>
+                          {userRole !== "Member" && (
+                            <>
+                              <Button
+                                variant="ghost"
+                                size="icon"
+                                className="h-8 w-8 text-white/50 hover:text-brand hover:bg-brand/10"
+                              >
+                                <Edit size={15} />
+                              </Button>
+                              <Button
+                                variant="ghost"
+                                size="icon"
+                                className="h-8 w-8 text-white/50 hover:text-destructive hover:bg-destructive/10"
+                              >
+                                <Trash2 size={15} />
+                              </Button>
+                            </>
+                          )}
                         </div>
                       </TableCell>
                     </TableRow>

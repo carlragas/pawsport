@@ -133,7 +133,7 @@ export default function AuthSection() {
   return (
     <div className="w-full max-w-md mx-auto">
       {/* ── Tabs ── */}
-      <div className="flex p-1 mb-6 bg-white/[0.03] backdrop-blur-md rounded-2xl border border-white/[0.08]">
+      <div className="flex p-1 mb-6 bg-[#0a1f10] shadow-md rounded-2xl border border-black/10">
         <button
           onClick={() => {
             setActiveTab("login");
@@ -167,7 +167,7 @@ export default function AuthSection() {
       </div>
 
       {/* ── Form Container ── */}
-      <div className="rounded-2xl border border-white/[0.08] bg-white/[0.03] backdrop-blur-xl p-8 shadow-2xl shadow-black/40 overflow-hidden relative min-h-[400px]">
+      <div className="rounded-2xl border border-[#1a3824] bg-[#0a1f10] p-8 shadow-2xl shadow-black/20 overflow-hidden relative min-h-[400px]">
         {/* Error Message */}
         {error && (
           <motion.div

@@ -1,9 +1,7 @@
 "use client";
 
-import { Bell, Search } from "lucide-react";
+import { Search } from "lucide-react";
 import { Input } from "@/components/ui/input";
-import { Button } from "@/components/ui/button";
-import { Badge } from "@/components/ui/badge";
 
 interface HeaderProps {
   title: string;
@@ -31,12 +29,6 @@ export function Header({ title, description }: HeaderProps) {
               className="pl-9 w-64 h-9 bg-white/5 border border-white/10 focus:border-brand text-white placeholder:text-white/30"
             />
           </div>
-          <Button variant="ghost" size="icon" className="relative hover:bg-white/5">
-            <Bell size={18} className="text-white/70" />
-            <Badge className="absolute -top-1 -right-1 h-4 w-4 p-0 flex items-center justify-center text-[10px] bg-destructive text-white border-0">
-              3
-            </Badge>
-          </Button>
         </div>
       </div>
     </header>

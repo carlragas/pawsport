@@ -28,7 +28,7 @@ CREATE TABLE households (
   contact_number VARCHAR(20),
   email_address VARCHAR(255),
   has_pets BOOLEAN DEFAULT FALSE,
-  registered_by VARCHAR(20) REFERENCES profiles(profile_id),
+  registered_by VARCHAR(20) REFERENCES profiles(profile_id) ON UPDATE CASCADE,
   created_at TIMESTAMPTZ DEFAULT NOW()
 );
 
@@ -58,7 +58,7 @@ CREATE TABLE vaccination_records (
   date_administered DATE NOT NULL,
   expiration_date DATE NOT NULL,
   administered_by VARCHAR(255),
-  encoded_by VARCHAR(20) REFERENCES profiles(profile_id),
+  encoded_by VARCHAR(20) REFERENCES profiles(profile_id) ON UPDATE CASCADE,
   remarks TEXT,
   created_at TIMESTAMPTZ DEFAULT NOW()
 );
@@ -146,6 +146,11 @@ CREATE POLICY "Admins can delete households"
       WHERE p.id = auth.uid() AND p.role = 'Admin'
     )
   );
+
+-- Households: Users can update own household
+CREATE POLICY "Users can update own household"
+  ON households FOR UPDATE
+  USING ( email_address = auth.jwt()->>'email' );
 
 -- Pets: Staff view all, Members view own pets
 CREATE POLICY "Staff view all pets, Members view own pets"
@@ -253,9 +258,16 @@ DECLARE
   addr_zip TEXT;
   -- Formatted address
   user_address TEXT;
+  DECLARE
+  max_num INTEGER;
 BEGIN
-  -- Generate a unique Carmona member ID: CAR-0001, CAR-0002, etc.
-  new_profile_id := 'CAR-' || LPAD(nextval('carmona_member_seq')::TEXT, 4, '0');
+  -- Find the highest existing Member ID (e.g. CAR-0001 -> 1)
+  SELECT COALESCE(MAX(SUBSTRING(profile_id FROM 5)::INTEGER), 0)
+  INTO max_num
+  FROM public.profiles
+  WHERE profile_id LIKE 'CAR-%';
+
+  new_profile_id := 'CAR-' || LPAD((max_num + 1)::TEXT, 4, '0');
 
   -- Read metadata passed from supabase.auth.signUp({ options: { data: {...} } })
   user_full_name := COALESCE(NEW.raw_user_meta_data->>'full_name', 'Unknown');
@@ -357,4 +369,44 @@ CREATE POLICY "Allow Staff to Delete Pet Photos" ON storage.objects
       )
     )
   );
+
+-- =============================================
+-- 6. ROLE CHANGE AUTO-ID GENERATION
+-- =============================================
+-- Sequences are no longer used; using dynamic MAX() + 1 instead
+
+CREATE OR REPLACE FUNCTION handle_role_change()
+RETURNS TRIGGER
+LANGUAGE plpgsql
+SECURITY DEFINER
+AS $$
+DECLARE
+  max_num INTEGER;
+BEGIN
+  -- Only trigger if the role actually changed
+  IF NEW.role IS DISTINCT FROM OLD.role THEN
+    IF NEW.role = 'Admin' THEN
+      SELECT COALESCE(MAX(SUBSTRING(profile_id FROM 6)::INTEGER), 0)
+      INTO max_num FROM public.profiles WHERE profile_id LIKE 'PWS-A%';
+      NEW.profile_id := 'PWS-A' || LPAD((max_num + 1)::TEXT, 3, '0');
+      
+    ELSIF NEW.role = 'Encoder' THEN
+      SELECT COALESCE(MAX(SUBSTRING(profile_id FROM 6)::INTEGER), 0)
+      INTO max_num FROM public.profiles WHERE profile_id LIKE 'PWS-E%';
+      NEW.profile_id := 'PWS-E' || LPAD((max_num + 1)::TEXT, 3, '0');
+      
+    ELSIF NEW.role = 'Member' THEN
+      SELECT COALESCE(MAX(SUBSTRING(profile_id FROM 5)::INTEGER), 0)
+      INTO max_num FROM public.profiles WHERE profile_id LIKE 'CAR-%';
+      NEW.profile_id := 'CAR-' || LPAD((max_num + 1)::TEXT, 4, '0');
+    END IF;
+  END IF;
+
+  RETURN NEW;
+END;
+$$;
+
+CREATE OR REPLACE TRIGGER on_profile_role_update
+  BEFORE UPDATE ON profiles
+  FOR EACH ROW EXECUTE FUNCTION handle_role_change();
 

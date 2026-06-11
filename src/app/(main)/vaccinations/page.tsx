@@ -1,6 +1,6 @@
 "use client";
 
-import { useState } from "react";
+import { useState, useEffect } from "react";
 import { Header } from "@/components/header";
 import { Card } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
@@ -28,6 +28,7 @@ import {
   formatDate,
   getStatusColor,
 } from "@/lib/vaccination-utils";
+import { createClient } from "@/utils/supabase/client";
 
 // Demo data
 const demoVaccines = [
@@ -81,6 +82,19 @@ const demoVaccines = [
 export default function VaccinationsPage() {
   const [search, setSearch] = useState("");
   const [statusFilter, setStatusFilter] = useState("All");
+  const [userRole, setUserRole] = useState<string | null>(null);
+
+  useEffect(() => {
+    const fetchRole = async () => {
+      const supabase = createClient();
+      const { data: { user } } = await supabase.auth.getUser();
+      if (user) {
+        const { data } = await supabase.from("profiles").select("role").eq("id", user.id).single();
+        if (data) setUserRole(data.role);
+      }
+    };
+    fetchRole();
+  }, []);
 
   const filtered = demoVaccines.filter((v) => {
     const matchesSearch =
@@ -127,10 +141,12 @@ export default function VaccinationsPage() {
             </Select>
           </div>
           
-          <Button className="bg-medical-blue hover:bg-medical-blue-light text-white shadow-md shadow-medical-blue/20">
-            <Plus size={16} className="mr-2" />
-            Log Vaccination
-          </Button>
+          {userRole !== "Member" && (
+            <Button className="bg-medical-blue hover:bg-medical-blue-light text-white shadow-md shadow-medical-blue/20">
+              <Plus size={16} className="mr-2" />
+              Log Vaccination
+            </Button>
+          )}
         </div>
 
         <Card className="bg-white/[0.03] border border-white/[0.06] backdrop-blur-sm overflow-hidden">

@@ -36,6 +36,7 @@ export default function PetsPage() {
   const [pets, setPets] = useState<any[]>([]);
   const [households, setHouseholds] = useState<any[]>([]);
   const [loading, setLoading] = useState(true);
+  const [userRole, setUserRole] = useState<string | null>(null);
   
   const [search, setSearch] = useState("");
   const [speciesFilter, setSpeciesFilter] = useState("All Species");
@@ -107,6 +108,14 @@ export default function PetsPage() {
 
   useEffect(() => {
     fetchData();
+    const fetchRole = async () => {
+      const { data: { user } } = await supabase.auth.getUser();
+      if (user) {
+        const { data } = await supabase.from("profiles").select("role").eq("id", user.id).single();
+        if (data) setUserRole(data.role);
+      }
+    };
+    fetchRole();
   }, []);
 
   const uploadImage = async (file: File, petId: string): Promise<string> => {
@@ -306,13 +315,15 @@ export default function PetsPage() {
             </div>
           </div>
 
-          <Button 
-            className="bg-brand hover:bg-brand-light text-white shadow-md shadow-brand/20"
-            onClick={() => setDialogOpen(true)}
-          >
-            <Plus size={16} className="mr-2" />
-            Register Pet
-          </Button>
+          {userRole !== "Member" && (
+            <Button 
+              className="bg-brand hover:bg-brand-light text-white shadow-md shadow-brand/20"
+              onClick={() => setDialogOpen(true)}
+            >
+              <Plus size={16} className="mr-2" />
+              Add Pet
+            </Button>
+          )}
 
           <Dialog open={dialogOpen} onOpenChange={setDialogOpen}>
             <DialogContent className="sm:max-w-md bg-[#0f2a16] border-white/10 text-white">
@@ -743,6 +754,8 @@ export default function PetsPage() {
                           <MapPin size={10} />
                           {pet.purok}
                         </div>
+                        <p className="text-[11px] text-white/50 mt-1">{pet.contactNumber}</p>
+                        <p className="text-[11px] text-white/50">{pet.emailAddress}</p>
                       </TableCell>
                       <TableCell>
                         <Badge

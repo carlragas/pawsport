@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import React, { useEffect, useState, Fragment } from "react";
 import { Header } from "@/components/header";
 import { Card } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
@@ -93,14 +93,17 @@ export default function UsersPage() {
   const handleUpdateRole = async (userId: string, newRole: string) => {
     setUpdating(userId);
     try {
-      const { error } = await supabase
+      const { data, error } = await supabase
         .from("profiles")
         .update({ role: newRole })
-        .eq("id", userId);
+        .eq("id", userId)
+        .select()
+        .single();
 
       if (error) throw error;
+      
       setUsers((prev) =>
-        prev.map((u) => (u.id === userId ? { ...u, role: newRole } : u))
+        prev.map((u) => (u.id === userId ? { ...u, ...data } : u))
       );
     } catch (err) {
       console.error("Error updating role:", err);
@@ -244,7 +247,18 @@ export default function UsersPage() {
                   </TableCell>
                 </TableRow>
               ) : (
-                filtered.map((user) => (
+                [
+                  { title: "Administrators", users: filtered.filter(u => u.role === "Admin") },
+                  { title: "Encoders", users: filtered.filter(u => u.role === "Encoder") },
+                  { title: "Members", users: filtered.filter(u => u.role === "Member") },
+                ].map(group => group.users.length > 0 && (
+                  <Fragment key={group.title}>
+                    <TableRow className="bg-black/20 hover:bg-black/20 border-white/10">
+                      <TableCell colSpan={5} className="font-semibold text-white/60 py-3 uppercase text-xs tracking-wider pl-6">
+                        {group.title} ({group.users.length})
+                      </TableCell>
+                    </TableRow>
+                    {group.users.map((user) => (
                   <TableRow
                     key={user.id}
                     className="border-white/5 hover:bg-white/5 transition-colors"
@@ -379,6 +393,8 @@ export default function UsersPage() {
                       </DropdownMenu>
                     </TableCell>
                   </TableRow>
+                ))}
+                  </Fragment>
                 ))
               )}
             </TableBody>

@@ -48,6 +48,7 @@ export default function HouseholdsPage() {
   const [households, setHouseholds] = useState<(Household & { petCount: number })[]>([]);
   const [loading, setLoading] = useState(true);
   const [search, setSearch] = useState("");
+  const [userRole, setUserRole] = useState<string | null>(null);
   
   const [dialogOpen, setDialogOpen] = useState(false);
   const [submitting, setSubmitting] = useState(false);
@@ -88,6 +89,14 @@ export default function HouseholdsPage() {
 
   useEffect(() => {
     fetchHouseholds();
+    const fetchRole = async () => {
+      const { data: { user } } = await supabase.auth.getUser();
+      if (user) {
+        const { data } = await supabase.from("profiles").select("role").eq("id", user.id).single();
+        if (data) setUserRole(data.role);
+      }
+    };
+    fetchRole();
   }, []);
 
   const handleRegister = async (e: React.FormEvent) => {
@@ -161,13 +170,15 @@ export default function HouseholdsPage() {
             </div>
           </div>
 
-          <Button 
-            className="bg-brand hover:bg-brand-light text-white shadow-md shadow-brand/20"
-            onClick={() => setDialogOpen(true)}
-          >
-            <Plus size={16} className="mr-2" />
-            Add Household
-          </Button>
+          {userRole !== "Member" && (
+            <Button 
+              className="bg-brand hover:bg-brand-light text-white shadow-md shadow-brand/20"
+              onClick={() => setDialogOpen(true)}
+            >
+              <Plus size={16} className="mr-2" />
+              Add Household
+            </Button>
+          )}
           <Dialog open={dialogOpen} onOpenChange={setDialogOpen}>
             <DialogContent className="sm:max-w-md bg-[#0f2a16] border-white/10 text-white">
               <DialogHeader>
@@ -365,13 +376,15 @@ export default function HouseholdsPage() {
                             <Eye size={15} />
                           </Button>
                         </Link>
-                        <Button
-                          variant="ghost"
-                          size="icon"
-                          className="h-8 w-8 text-white/50 hover:text-destructive"
-                        >
-                          <Trash2 size={15} />
-                        </Button>
+                        {userRole !== "Member" && (
+                          <Button
+                            variant="ghost"
+                            size="icon"
+                            className="h-8 w-8 text-white/50 hover:text-destructive"
+                          >
+                            <Trash2 size={15} />
+                          </Button>
+                        )}
                       </div>
                     </TableCell>
                   </TableRow>

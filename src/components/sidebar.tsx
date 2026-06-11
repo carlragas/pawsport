@@ -13,6 +13,7 @@ import {
   Shield,
   User,
   Users,
+  Info,
 } from "lucide-react";
 import { useState, useEffect } from "react";
 import { Button } from "@/components/ui/button";
@@ -26,6 +27,7 @@ const navItems = [
   { label: "Pets", href: "/pets", icon: PawPrint },
   { label: "Vaccinations", href: "/vaccinations", icon: Syringe },
   { label: "Profile", href: "/profile", icon: User },
+  { label: "About Us", href: "/about", icon: Info },
 ];
 
 interface SidebarProps {
@@ -126,8 +128,9 @@ export function Sidebar() {
           </div>
         </div>
  
-        <Separator className="mx-4" />
- 
+        <div className="px-4">
+          <Separator />
+        </div> 
         {/* Navigation Links */}
         <nav className="flex-1 px-3 py-4 space-y-1">
           {navItems.map((item) => {
@@ -174,8 +177,9 @@ export function Sidebar() {
           )}
         </nav>
  
-        <Separator className="mx-4" />
- 
+        <div className="px-4">
+          <Separator />
+        </div> 
         {/* User Info */}
         <div className="p-4 space-y-3">
           {loading ? (

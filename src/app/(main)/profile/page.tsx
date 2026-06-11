@@ -76,11 +76,10 @@ export default function ProfilePage() {
 
         if (profileError) throw profileError;
 
-        // Fetch additional details from the household entry
         const { data: householdData } = await supabase
           .from("households")
           .select("address, contact_number, email_address")
-          .eq("id", profileData.profile_id)
+          .eq("email_address", userData.user.email)
           .maybeSingle();
 
         const merged = { ...profileData, ...(householdData || {}), email: userData.user.email };
@@ -123,7 +122,7 @@ export default function ProfilePage() {
           contact_number: editForm.contact_number,
           address: editForm.address,
         })
-        .eq("id", profile.profile_id);
+        .eq("email_address", profile.email);
 
       if (hhError) throw hhError;
 
