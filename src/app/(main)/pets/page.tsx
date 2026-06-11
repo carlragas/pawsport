@@ -1,10 +1,11 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useEffect, useState, useRef } from "react";
 import Link from "next/link";
 import { Header } from "@/components/header";
 import { Card } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
+import { ImageCropper } from "@/components/image-cropper";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Badge } from "@/components/ui/badge";
@@ -29,8 +30,77 @@ import {
   SelectTrigger,
   SelectValue,
 } from "@/components/ui/select";
-import { Search, Dog, Cat, Syringe, MapPin, Plus, Loader2, Edit, LayoutGrid, List, Upload, Camera, Trash2, User, Phone, Mail } from "lucide-react";
+import { Search, Dog, Cat, Syringe, MapPin, Plus, Loader2, Edit, LayoutGrid, List, Upload, Camera, Trash2, User, Phone, Mail, Crop } from "lucide-react";
 import { createClient } from "@/utils/supabase/client";
+import { getVaccinationStatus, getStatusColor } from "@/lib/vaccination-utils";
+import type { VaccinationStatus } from "@/types/database";
+
+function StatusBadge({ status }: { status: VaccinationStatus }) {
+  const colors = getStatusColor(status);
+  return (
+    <Badge
+      variant="outline"
+      className={`${colors.bg} ${colors.text} ${colors.border} font-medium text-[10px] leading-tight px-1.5 py-0 rounded`}
+    >
+      {status}
+    </Badge>
+  );
+}
+
+function DraggableVaccineList({ vaccines }: { vaccines: any[] }) {
+  const scrollRef = useRef<HTMLDivElement>(null);
+  const [isDragging, setIsDragging] = useState(false);
+  const [startX, setStartX] = useState(0);
+  const [scrollLeft, setScrollLeft] = useState(0);
+
+  const handleMouseDown = (e: React.MouseEvent) => {
+    if (!scrollRef.current) return;
+    setIsDragging(true);
+    setStartX(e.pageX - scrollRef.current.offsetLeft);
+    setScrollLeft(scrollRef.current.scrollLeft);
+  };
+
+  const handleMouseLeave = () => {
+    setIsDragging(false);
+  };
+
+  const handleMouseUp = () => {
+    setIsDragging(false);
+  };
+
+  const handleMouseMove = (e: React.MouseEvent) => {
+    if (!isDragging || !scrollRef.current) return;
+    e.preventDefault();
+    const x = e.pageX - scrollRef.current.offsetLeft;
+    const walk = (x - startX) * 2;
+    scrollRef.current.scrollLeft = scrollLeft - walk;
+  };
+
+  return (
+    <div 
+      ref={scrollRef}
+      className={`flex gap-2 overflow-x-auto pb-1 ${isDragging ? "cursor-grabbing snap-none" : "cursor-grab snap-x scroll-smooth"}`}
+      style={{ scrollbarWidth: 'none' }}
+      onMouseDown={handleMouseDown}
+      onMouseLeave={handleMouseLeave}
+      onMouseUp={handleMouseUp}
+      onMouseMove={handleMouseMove}
+    >
+      {vaccines.map((vax: any) => {
+        const vaxStatus = getVaccinationStatus(vax.expiration_date);
+        return (
+          <div key={vax.id} className="flex-shrink-0 bg-white/[0.04] border border-white/10 rounded px-2 py-1.5 snap-start min-w-[140px] flex flex-col gap-1 select-none">
+            <div className="flex justify-between items-center gap-2 pointer-events-none">
+              <span className="block text-white/80 truncate font-medium text-[10px] flex-1">{vax.vaccine_type}</span>
+              <StatusBadge status={vaxStatus} />
+            </div>
+            <span className="block text-white/40 text-[9px] pointer-events-none">Exp: {new Date(vax.expiration_date).toLocaleDateString()}</span>
+          </div>
+        );
+      })}
+    </div>
+  );
+}
 
 export default function PetsPage() {
   const [pets, setPets] = useState<any[]>([]);
@@ -49,9 +119,14 @@ export default function PetsPage() {
 
   // Image upload states
   const [registerImageFile, setRegisterImageFile] = useState<File | null>(null);
-  const [registerImagePreview, setRegisterImagePreview] = useState<string>("");
+  const [registerImagePreview, setRegisterImagePreview] = useState("");
+  
   const [editImageFile, setEditImageFile] = useState<File | null>(null);
-  const [editImagePreview, setEditImagePreview] = useState<string>("");
+  const [editImagePreview, setEditImagePreview] = useState("");
+
+  // Cropper states
+  const [cropImageSrc, setCropImageSrc] = useState("");
+  const [cropType, setCropType] = useState<"register" | "edit" | null>(null);
 
   const [formData, setFormData] = useState({
     name: "",
@@ -91,6 +166,7 @@ export default function PetsPage() {
       const formattedPets = (petsData || []).map((p: any) => {
         const sortedVax = p.vaccination_records?.sort((a: any, b: any) => new Date(b.expiration_date).getTime() - new Date(a.expiration_date).getTime()) || [];
         const latestVax = sortedVax[0];
+        const status = latestVax ? getVaccinationStatus(latestVax.expiration_date) : "No Record";
         return {
           ...p,
           householdName: p.households?.head_of_family || "Unknown",
@@ -99,6 +175,7 @@ export default function PetsPage() {
           emailAddress: p.households?.email_address || "—",
           latestVaccine: latestVax ? latestVax.vaccine_type : "No Record",
           vaccineExpiry: latestVax ? latestVax.expiration_date : null,
+          vaccineStatus: status,
           allVaccines: sortedVax,
         };
       });
@@ -247,6 +324,27 @@ export default function PetsPage() {
 
   return (
     <>
+      {cropImageSrc && (
+        <ImageCropper
+          imageSrc={cropImageSrc}
+          onCropComplete={(croppedFile) => {
+            if (cropType === "register") {
+              setRegisterImageFile(croppedFile);
+              setRegisterImagePreview(URL.createObjectURL(croppedFile));
+            } else if (cropType === "edit") {
+              setEditImageFile(croppedFile);
+              setEditImagePreview(URL.createObjectURL(croppedFile));
+            }
+            setCropImageSrc("");
+            setCropType(null);
+          }}
+          onCancel={() => {
+            setCropImageSrc("");
+            setCropType(null);
+            // Reset input values (handled implicitly for next click)
+          }}
+        />
+      )}
       <Header
         title="Pet Registry"
         description="View and filter all registered pets across Barangay Carmona"
@@ -349,23 +447,37 @@ export default function PetsPage() {
                   <Label className="text-white/80 font-medium">Pet Photo</Label>
                   <div className="flex items-center gap-4">
                     {registerImagePreview ? (
-                      <div className="relative w-20 h-20 rounded-lg overflow-hidden border border-white/10 bg-zinc-950 shrink-0">
+                      <div className="relative w-20 h-20 rounded-lg overflow-hidden border border-white/10 bg-zinc-950 shrink-0 group">
                         {/* eslint-disable-next-line @next/next/no-img-element */}
                         <img
                           src={registerImagePreview}
                           alt="Preview"
                           className="w-full h-full object-cover"
                         />
-                        <button
-                          type="button"
-                          onClick={() => {
-                            setRegisterImageFile(null);
-                            setRegisterImagePreview("");
-                          }}
-                          className="absolute inset-0 bg-black/60 flex items-center justify-center opacity-0 hover:opacity-100 transition-opacity"
-                        >
-                          <Trash2 size={16} className="text-destructive" />
-                        </button>
+                        <div className="absolute inset-0 bg-black/60 flex items-center justify-center opacity-0 group-hover:opacity-100 transition-opacity gap-2">
+                          <button
+                            type="button"
+                            onClick={() => {
+                              setCropType("register");
+                              setCropImageSrc(registerImagePreview);
+                            }}
+                            className="p-1.5 hover:bg-white/20 rounded-md text-white transition-colors"
+                            title="Crop Image"
+                          >
+                            <Crop size={15} />
+                          </button>
+                          <button
+                            type="button"
+                            onClick={() => {
+                              setRegisterImageFile(null);
+                              setRegisterImagePreview("");
+                            }}
+                            className="p-1.5 hover:bg-white/20 rounded-md text-destructive transition-colors"
+                            title="Remove Image"
+                          >
+                            <Trash2 size={15} />
+                          </button>
+                        </div>
                       </div>
                     ) : (
                       <label
@@ -382,8 +494,9 @@ export default function PetsPage() {
                           onChange={(e) => {
                             const file = e.target.files?.[0];
                             if (file) {
-                              setRegisterImageFile(file);
-                              setRegisterImagePreview(URL.createObjectURL(file));
+                              setCropType("register");
+                              setCropImageSrc(URL.createObjectURL(file));
+                              e.target.value = "";
                             }
                           }}
                         />
@@ -512,23 +625,37 @@ export default function PetsPage() {
                   <Label className="text-white/80 font-medium">Pet Photo</Label>
                   <div className="flex items-center gap-4">
                     {editImagePreview ? (
-                      <div className="relative w-20 h-20 rounded-lg overflow-hidden border border-white/10 bg-zinc-950 shrink-0">
+                      <div className="relative w-20 h-20 rounded-lg overflow-hidden border border-white/10 bg-zinc-950 shrink-0 group">
                         {/* eslint-disable-next-line @next/next/no-img-element */}
                         <img
                           src={editImagePreview}
                           alt="Preview"
                           className="w-full h-full object-cover"
                         />
-                        <button
-                          type="button"
-                          onClick={() => {
-                            setEditImageFile(null);
-                            setEditImagePreview("");
-                          }}
-                          className="absolute inset-0 bg-black/60 flex items-center justify-center opacity-0 hover:opacity-100 transition-opacity"
-                        >
-                          <Trash2 size={16} className="text-destructive" />
-                        </button>
+                        <div className="absolute inset-0 bg-black/60 flex items-center justify-center opacity-0 group-hover:opacity-100 transition-opacity gap-2">
+                          <button
+                            type="button"
+                            onClick={() => {
+                              setCropType("edit");
+                              setCropImageSrc(editImagePreview);
+                            }}
+                            className="p-1.5 hover:bg-white/20 rounded-md text-white transition-colors"
+                            title="Crop Image"
+                          >
+                            <Crop size={15} />
+                          </button>
+                          <button
+                            type="button"
+                            onClick={() => {
+                              setEditImageFile(null);
+                              setEditImagePreview("");
+                            }}
+                            className="p-1.5 hover:bg-white/20 rounded-md text-destructive transition-colors"
+                            title="Remove Image"
+                          >
+                            <Trash2 size={15} />
+                          </button>
+                        </div>
                       </div>
                     ) : (
                       <label
@@ -545,8 +672,9 @@ export default function PetsPage() {
                           onChange={(e) => {
                             const file = e.target.files?.[0];
                             if (file) {
-                              setEditImageFile(file);
-                              setEditImagePreview(URL.createObjectURL(file));
+                              setCropType("edit");
+                              setCropImageSrc(URL.createObjectURL(file));
+                              e.target.value = "";
                             }
                           }}
                         />
@@ -783,10 +911,13 @@ export default function PetsPage() {
                         </Badge>
                       </TableCell>
                       <TableCell>
-                        <div className="flex flex-col gap-0.5">
+                        <div className="flex flex-col items-start gap-1">
                           <span className="text-sm text-white/80">{pet.latestVaccine}</span>
                           {pet.vaccineExpiry && (
                             <span className="text-[11px] text-white/50">Exp: {new Date(pet.vaccineExpiry).toLocaleDateString()}</span>
+                          )}
+                          {pet.vaccineStatus && pet.vaccineStatus !== "No Record" && (
+                            <StatusBadge status={pet.vaccineStatus} />
                           )}
                         </div>
                       </TableCell>
@@ -947,14 +1078,7 @@ export default function PetsPage() {
                           <Syringe size={13} className="text-medical-blue shrink-0 mt-1" />
                           <div className="flex flex-col w-full overflow-hidden">
                             {pet.allVaccines && pet.allVaccines.length > 0 ? (
-                              <div className="flex gap-2 overflow-x-auto pb-1 snap-x scroll-smooth" style={{ scrollbarWidth: 'none' }}>
-                                {pet.allVaccines.map((vax: any) => (
-                                  <div key={vax.id} className="flex-shrink-0 bg-white/[0.04] border border-white/10 rounded px-2 py-1 snap-start">
-                                    <span className="block text-white/80 truncate font-medium text-[10px] max-w-[120px]">{vax.vaccine_type}</span>
-                                    <span className="block text-white/40 text-[9px]">Exp: {new Date(vax.expiration_date).toLocaleDateString()}</span>
-                                  </div>
-                                ))}
-                              </div>
+                              <DraggableVaccineList vaccines={pet.allVaccines} />
                             ) : (
                               <div className="flex flex-col mt-0.5">
                                 <span className="text-white/70 truncate font-medium">No Record</span>

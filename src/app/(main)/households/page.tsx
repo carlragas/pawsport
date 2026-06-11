@@ -52,6 +52,10 @@ export default function HouseholdsPage() {
   
   const [dialogOpen, setDialogOpen] = useState(false);
   const [submitting, setSubmitting] = useState(false);
+  const [deleteDialogOpen, setDeleteDialogOpen] = useState(false);
+  const [deleteTarget, setDeleteTarget] = useState<string | null>(null);
+  const [isDeleting, setIsDeleting] = useState(false);
+
   const [formData, setFormData] = useState({
     head_of_family: "",
     address: "",
@@ -134,6 +138,22 @@ export default function HouseholdsPage() {
       console.error("Error creating household:", err);
     } finally {
       setSubmitting(false);
+    }
+  };
+
+  const handleDelete = async () => {
+    if (!deleteTarget) return;
+    setIsDeleting(true);
+    try {
+      const { error } = await supabase.from("households").delete().eq("id", deleteTarget);
+      if (error) throw error;
+      setDeleteDialogOpen(false);
+      setDeleteTarget(null);
+      fetchHouseholds();
+    } catch (err) {
+      console.error("Error deleting household:", err);
+    } finally {
+      setIsDeleting(false);
     }
   };
 
@@ -258,6 +278,37 @@ export default function HouseholdsPage() {
               </form>
             </DialogContent>
           </Dialog>
+
+          <Dialog open={deleteDialogOpen} onOpenChange={setDeleteDialogOpen}>
+            <DialogContent className="sm:max-w-md bg-[#0f2a16] border-white/10 text-white">
+              <DialogHeader>
+                <DialogTitle className="text-white/90">
+                  Delete Household
+                </DialogTitle>
+              </DialogHeader>
+              <div className="py-4 text-white/70">
+                Are you sure you want to delete this household? This action cannot be undone.
+              </div>
+              <div className="flex justify-end gap-3 pt-2">
+                <Button
+                  type="button"
+                  variant="outline"
+                  onClick={() => setDeleteDialogOpen(false)}
+                  className="bg-white/5 border-white/10 text-white hover:bg-white/10"
+                >
+                  Cancel
+                </Button>
+                <Button
+                  onClick={handleDelete}
+                  className="bg-destructive hover:bg-destructive/90 text-white"
+                  disabled={isDeleting}
+                >
+                  {isDeleting ? <Loader2 size={16} className="animate-spin mr-2" /> : null}
+                  Delete
+                </Button>
+              </div>
+            </DialogContent>
+          </Dialog>
         </div>
 
         {/* Count */}
@@ -376,10 +427,14 @@ export default function HouseholdsPage() {
                             <Eye size={15} />
                           </Button>
                         </Link>
-                        {userRole !== "Member" && (
+                        {userRole === "Admin" && (
                           <Button
                             variant="ghost"
                             size="icon"
+                            onClick={() => {
+                              setDeleteTarget(h.id);
+                              setDeleteDialogOpen(true);
+                            }}
                             className="h-8 w-8 text-white/50 hover:text-destructive"
                           >
                             <Trash2 size={15} />
